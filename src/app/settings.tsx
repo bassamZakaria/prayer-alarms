@@ -36,8 +36,7 @@ const parseCoordinate = (text: string, limit: number): number | null => {
 const SHORTCUT_STEPS = [
   'Tap Open Shortcuts, go to the Automation tab and tap New Automation (or +).',
   'Choose Time of Day. Pick a time you usually use your phone, set it to repeat Daily, choose Run Immediately, tap Next, then New Blank Automation.',
-  'Add the action Open App and choose Prayer Alarms.',
-  'Add the action Wait and set it to 10 seconds.',
+  'Add the action Refresh Prayer Alarms. The app adds it to Shortcuts for you.',
   'Add the action Go to Home Screen, then tap Done.',
 ];
 
@@ -146,8 +145,8 @@ export default function SettingsScreen() {
             <Text style={[styles.title, { color: c.text, flex: 1 }]}>Daily refresh</Text>
           </View>
           <Text style={{ color: c.muted, fontSize: 14 }}>
-            iOS only keeps a limited number of notifications, so the app has to open now and then to schedule the next ones. A Shortcuts automation can open it
-            every day and close it again after 10 seconds.
+            iOS only keeps a limited number of notifications, so the app has to open now and then to schedule the next ones. A daily Shortcuts automation can
+            do this for you. iOS only lets you create automations yourself, so set it up once:
           </Text>
           {SHORTCUT_STEPS.map((step, i) => (
             <View key={step} style={styles.step}>

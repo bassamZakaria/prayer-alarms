@@ -1,10 +1,10 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button, ButtonTone, Card, Chip, Icon, IconName, KIND_ICON, Label, Tap, Row, Segmented, useColors } from '@/components/ui';
-import { describeOffset, formatTime, prayerTimesFor } from '@/domain/schedule';
+import { describeOffset, formatTime, isTimeSensitive, prayerTimesFor } from '@/domain/schedule';
 import {
   ALL_PRAYERS_LABEL,
   ALL_PRAYERS_PARAM,
@@ -47,7 +47,7 @@ const KIND_HINT: Record<AlarmKind, string> = {
   [AlarmKind.Mini]:
     Platform.OS === 'android'
       ? 'Rings for up to 30 seconds as a banner, without taking over the screen.'
-      : 'A notification that stands out. Focus and silent mode can still hold it back.',
+      : 'On iPhone this is a regular notification. Turn on Time sensitive to let it through Focus.',
   [AlarmKind.Full]: 'Rings like a clock alarm, on the lock screen and in silent mode, until you stop it.',
 };
 
@@ -295,6 +295,26 @@ export default function AlarmEditor() {
         )}
       </Card>
 
+      {Platform.OS === 'ios' && draft.kind !== AlarmKind.Full && (
+        <Card>
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.kindTitle, { color: c.text }]}>Time sensitive</Text>
+              <Text style={{ color: c.muted, fontSize: 13 }}>
+                Shows right away and breaks through Focus. On by default only for alarms at the adhan. Needs a paid Apple developer account, otherwise iOS treats it as a
+                normal notification.
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel="Time sensitive"
+              value={isTimeSensitive(draft)}
+              onValueChange={(timeSensitive) => set({ timeSensitive: timeSensitive === (draft.offsetMinutes === 0) ? undefined : timeSensitive })}
+              trackColor={{ true: c.accent }}
+            />
+          </View>
+        </Card>
+      )}
+
       <Card>
         <Label>Repeat on</Label>
         <View style={styles.days}>
@@ -349,6 +369,7 @@ const styles = StyleSheet.create({
   kindIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   kindTitle: { fontSize: 16, fontWeight: '700' },
   soundRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   days: { flexDirection: 'row', justifyContent: 'space-between' },
   day: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, minHeight: 48 },

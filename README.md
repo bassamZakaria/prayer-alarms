@@ -7,7 +7,7 @@ The layout follows the phone's language direction, so it mirrors correctly when 
 | Type | Android | iPhone |
 |---|---|---|
 | Notification | Normal notification | Normal notification |
-| Mini alarm | Rings up to 30 s as a banner, no full screen | Normal notification (see signing note below) |
+| Mini alarm | Rings up to 30 s as a banner, no full screen | Normal notification |
 | Full alarm | Full-screen ring on the lock screen, through silent / DND, until stopped | AlarmKit alarm (iOS 26+) |
 
 If alarm permission is missing (or the iPhone is older than iOS 26), mini and full alarms fall back to notifications, and the home screen tells you so.
@@ -40,8 +40,8 @@ npx expo run:ios --device --configuration Release
 - Full alarms need iOS 26 or later.
 - With a free Apple account the app expires after 7 days; a paid developer account ($99/year) removes that.
 - Set `ios.appleTeamId` in `app.json` to your own team ID.
-- A free (personal) team can't sign push or time-sensitive notifications, so both are off (`enableRemoteNotifications: false` for `expo-notifications`). With a paid account you can add `com.apple.developer.usernotifications.time-sensitive` to `ios.entitlements` so the mini alarm breaks through Focus.
-- iOS holds at most 64 pending notifications. If your alarms need more than that for a week, the app has to open every day. Settings → **Daily refresh** walks you through a Shortcuts automation that opens the app daily and goes back to the Home Screen after 10 seconds (apps can't create automations themselves).
+- A free (personal) team can't sign push or time-sensitive notifications, so both are off (`enableRemoteNotifications: false` for `expo-notifications`). Each notification alarm has a **Time sensitive** switch (on by default only for alarms at the adhan) so it breaks through Focus. It only takes effect with a paid account: add `"entitlements": { "com.apple.developer.usernotifications.time-sensitive": true }` under `ios` in `app.json` and rebuild.
+- iOS holds at most 64 pending notifications. If your alarms need more than that for a week, the app has to open every day. The app adds a **Refresh Prayer Alarms** action to Shortcuts (and the Siri phrase "Refresh alarms in Prayer Alarms"). Settings → **Daily refresh** walks you through a daily automation: Refresh Prayer Alarms, then Go to Home Screen. Apps can't create automations themselves.
 
 ## Code map
 

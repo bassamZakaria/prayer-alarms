@@ -22,6 +22,8 @@ export const isInWindow = (timestamp: number, from: number, until: number): bool
 
 const isoWeekday = (date: Date): Weekday => (date.getDay() || 7) as Weekday;
 
+export const isTimeSensitive = (alarm: PrayerAlarm): boolean => alarm.timeSensitive ?? alarm.offsetMinutes === 0;
+
 export const alarmPrayers = (alarm: PrayerAlarm): Prayer[] => (alarm.allPrayers ? DAILY_PRAYERS : [alarm.prayer]);
 
 export const nextPrayer = (settings: Settings, now: Date): { prayer: Prayer; time: Date; previous: Date } | null => {

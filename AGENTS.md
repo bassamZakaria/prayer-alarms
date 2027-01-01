@@ -70,6 +70,7 @@ Before using or modifying a package listed below, read its relevant skill for pa
 
 | Package | Skill | Read |
 | --- | --- | --- |
+| expo-app-intents | expo-app-intents | [node_modules/expo-app-intents/skills/expo-app-intents/SKILL.md](node_modules/expo-app-intents/skills/expo-app-intents/SKILL.md) |
 | react-native-alarm-scheduler | react-native-alarm-scheduler | [node_modules/react-native-alarm-scheduler/skills/react-native-alarm-scheduler/SKILL.md](node_modules/react-native-alarm-scheduler/skills/react-native-alarm-scheduler/SKILL.md) |
 
 Run `npx @expo/agent-cli skills:sync` after changing dependencies to refresh this index. Run `npx @expo/agent-cli skills:list` to see available package skills.

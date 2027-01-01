@@ -42,6 +42,8 @@ example
 /ios
 /android
 # @generated expo skills start
+.agents/skills/expo-app-intents
 .agents/skills/react-native-alarm-scheduler
+.claude/skills/expo-app-intents
 .claude/skills/react-native-alarm-scheduler
 # @generated expo skills end

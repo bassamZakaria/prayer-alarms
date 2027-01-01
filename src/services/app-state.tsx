@@ -1,3 +1,4 @@
+import * as AppIntents from 'expo-app-intents';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { AlarmPermissionResponse } from 'react-native-alarm-scheduler';
@@ -6,6 +7,10 @@ import { DEFAULT_SETTINGS, PrayerAlarm, Settings } from '@/domain/types';
 import { registerBackgroundTopUp } from './background';
 import { getPermissions, requestPermissions, rescheduleAll } from './scheduler';
 import { loadAlarms, loadSettings, saveAlarms, saveSettings } from './storage';
+
+enum IntentName {
+  RefreshAlarms = 'refreshAlarms',
+}
 
 type AppData = {
   ready: boolean;
@@ -42,6 +47,13 @@ export const AppDataProvider = ({ children }: { children: ReactNode }) => {
       setLastSchedule({ scheduled: 0, failed: 0, error: true });
     }
   }, []);
+
+  AppIntents.useAppIntents(async (pending) => {
+    const refreshes = pending.filter((invocation) => invocation.name === IntentName.RefreshAlarms);
+    if (refreshes.length === 0) return;
+    await reschedule();
+    await Promise.allSettled(refreshes.map((invocation) => AppIntents.removePendingInvocationAsync(invocation.id)));
+  });
 
   const refreshPermissions = useCallback(async (prompt = false) => {
     setPermissions(await (prompt ? requestPermissions() : getPermissions()));

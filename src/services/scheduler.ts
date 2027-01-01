@@ -3,7 +3,7 @@ import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 import AlarmScheduler from 'react-native-alarm-scheduler';
 
-import { buildOccurrences, describeOffset, formatTime, isInWindow } from '@/domain/schedule';
+import { buildOccurrences, describeOffset, formatTime, isInWindow, isTimeSensitive } from '@/domain/schedule';
 import { AlarmKind, Occurrence, PRAYER_LABEL } from '@/domain/types';
 import { loadAlarms, loadSettings } from './storage';
 
@@ -47,7 +47,7 @@ const scheduleNotification = (occurrence: Occurrence) =>
       body: `${PRAYER_LABEL[occurrence.prayer]} adhan at ${formatTime(occurrence.prayerTime)}`,
       sound: true,
       data: { fireAt: occurrence.fireAt.getTime() },
-      interruptionLevel: occurrence.alarm.kind === AlarmKind.Notification ? 'active' : 'timeSensitive',
+      interruptionLevel: occurrence.alarm.kind === AlarmKind.Full || isTimeSensitive(occurrence.alarm) ? 'timeSensitive' : 'active',
     },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: occurrence.fireAt, channelId: CHANNEL_ID },
   });

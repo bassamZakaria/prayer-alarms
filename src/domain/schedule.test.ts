@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { buildOccurrences, describeOffset, formatCountdown, isInWindow, nextPrayer, prayerTimesFor } from './schedule';
+import { buildOccurrences, describeOffset, formatCountdown, isInWindow, isTimeSensitive, nextPrayer, prayerTimesFor } from './schedule';
 import { ALL_WEEKDAYS, AlarmKind, DAILY_PRAYERS, DEFAULT_SETTINGS, Prayer, PrayerAlarm, Settings } from './types';
 
 const cairo: Settings = { ...DEFAULT_SETTINGS, latitude: 30.0444, longitude: 31.2357 };
@@ -117,4 +117,11 @@ it('formatCountdown rounds up to whole minutes', () => {
   expect(formatCountdown(30_000)).toBe('1 min');
   expect(formatCountdown(60 * 60_000)).toBe('1 h');
   expect(formatCountdown(72 * 60_000 + 1)).toBe('1 h 13 min');
+});
+
+it('isTimeSensitive defaults to on only for at-adhan alarms and honours the user choice', () => {
+  expect(isTimeSensitive(alarm({ offsetMinutes: 0 }))).toBe(true);
+  expect(isTimeSensitive(alarm({ offsetMinutes: -10 }))).toBe(false);
+  expect(isTimeSensitive(alarm({ offsetMinutes: -10, timeSensitive: true }))).toBe(true);
+  expect(isTimeSensitive(alarm({ offsetMinutes: 0, timeSensitive: false }))).toBe(false);
 });
