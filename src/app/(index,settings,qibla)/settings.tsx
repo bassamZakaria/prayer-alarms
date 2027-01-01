@@ -1,8 +1,9 @@
 import * as Location from 'expo-location';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
-import { Button, ButtonTone, Card, Icon, IconName, Label, Tap, Segmented, useColors } from '@/components/ui';
+import { Body, Button, ButtonTone, Card, Icon, IconName, Label, Tap, Segmented, useColors } from '@/components/ui';
 import { Warnings } from '@/components/warnings';
 import { AsrMadhab, CalcMethod } from '@/domain/types';
 import { useAppData } from '@/services/app-state';
@@ -95,6 +96,19 @@ export default function SettingsScreen() {
   return (
     <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.container} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Warnings />
+
+      <Tap accessibilityRole="button" accessibilityHint="Shows every alarm in the next 7 days" onPress={() => router.push('/schedule')}>
+        <Card style={styles.linkRow}>
+          <View style={[styles.iconBadge, { backgroundColor: c.accentSoft }]}>
+            <Icon name={IconName.List} color={c.accent} size={20} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Body style={{ fontWeight: '700' }}>Schedule</Body>
+            <Text style={{ color: c.muted, fontSize: 13 }}>Every alarm in the next 7 days, with duplicates marked</Text>
+          </View>
+          <Icon name={IconName.ChevronForward} color={c.muted} size={16} />
+        </Card>
+      </Tap>
 
       <Card>
         <View style={styles.locationHeader}>
@@ -203,6 +217,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   container: { padding: 16, gap: 14, paddingBottom: 48 },
   locationHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconBadge: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

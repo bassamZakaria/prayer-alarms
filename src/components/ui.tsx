@@ -9,13 +9,15 @@ import {
   Text,
   TextStyle,
   AccessibilityRole,
+  I18nManager,
+  Platform,
   View,
   ViewStyle,
 } from 'react-native';
 
 import { AlarmKind } from '@/domain/types';
 
-const palette = {
+export const palette = {
   light: {
     background: '#F4F1EA',
     card: '#FFFFFF',
@@ -65,7 +67,6 @@ export enum IconName {
   Bell = 'bell',
   BellRing = 'bellRing',
   Alarm = 'alarm',
-  Settings = 'settings',
   Plus = 'plus',
   Minus = 'minus',
   Check = 'check',
@@ -78,13 +79,16 @@ export enum IconName {
   Sun = 'sun',
   BellOff = 'bellOff',
   Calendar = 'calendar',
+  Arrow = 'arrow',
+  ChevronBack = 'chevronBack',
+  ChevronForward = 'chevronForward',
+  List = 'list',
 }
 
 const ICONS = {
   [IconName.Bell]: { ios: 'bell.fill', android: 'notifications' },
   [IconName.BellRing]: { ios: 'bell.badge.fill', android: 'notifications_active' },
   [IconName.Alarm]: { ios: 'alarm.fill', android: 'alarm' },
-  [IconName.Settings]: { ios: 'gearshape.fill', android: 'settings' },
   [IconName.Plus]: { ios: 'plus', android: 'add' },
   [IconName.Minus]: { ios: 'minus', android: 'remove' },
   [IconName.Check]: { ios: 'checkmark.circle.fill', android: 'check_circle' },
@@ -97,6 +101,10 @@ const ICONS = {
   [IconName.Sun]: { ios: 'sun.max.fill', android: 'light_mode' },
   [IconName.BellOff]: { ios: 'bell.slash.fill', android: 'notifications_off' },
   [IconName.Calendar]: { ios: 'calendar', android: 'calendar_today' },
+  [IconName.Arrow]: { ios: 'location.north.fill', android: 'navigation' },
+  [IconName.ChevronBack]: { ios: 'chevron.backward', android: 'chevron_left' },
+  [IconName.ChevronForward]: { ios: 'chevron.forward', android: 'chevron_right' },
+  [IconName.List]: { ios: 'list.bullet', android: 'list' },
 } as const;
 
 export const KIND_ICON: Record<AlarmKind, IconName> = {
@@ -105,8 +113,15 @@ export const KIND_ICON: Record<AlarmKind, IconName> = {
   [AlarmKind.Full]: IconName.Alarm,
 };
 
+const MIRRORED_ON_ANDROID_RTL = new Set([IconName.ChevronBack, IconName.ChevronForward]);
+
 export const Icon = ({ name, color, size = 18 }: { name: IconName; color: string; size?: number }) => (
-  <SymbolView name={ICONS[name]} tintColor={color} size={size} style={{ width: size, height: size }} />
+  <SymbolView
+    name={ICONS[name]}
+    tintColor={color}
+    size={size}
+    style={[{ width: size, height: size }, Platform.OS === 'android' && I18nManager.isRTL && MIRRORED_ON_ANDROID_RTL.has(name) && styles.mirrored]}
+  />
 );
 
 type TextProps = { children: ReactNode; style?: StyleProp<TextStyle>; accessibilityRole?: AccessibilityRole };
@@ -239,5 +254,6 @@ const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, padding: 4, minHeight: 52 },
   segment: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: 9 },
   pressed: { opacity: 0.6 },
+  mirrored: { transform: [{ scaleX: -1 }] },
   bannerRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
 });

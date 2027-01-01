@@ -1,9 +1,10 @@
-import { Link, router, Stack } from 'expo-router';
-import { useMemo } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router, Stack } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Alert, I18nManager, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
-import { Banner, Body, ButtonTone, Card, Icon, IconName, KIND_ICON, Label, Tap, useColors } from '@/components/ui';
-import { SCHEDULE_DAYS, buildOccurrences, describeOffset, formatCountdown, formatTime, nextPrayer, prayerTimesFor } from '@/domain/schedule';
+import { Banner, Body, ButtonTone, Card, Icon, IconName, KIND_ICON, Tap, useColors } from '@/components/ui';
+import { SCHEDULE_DAYS, buildOccurrences, isoWeekday, describeOffset, formatCountdown, formatTime, nextPrayer, prayerTimesFor } from '@/domain/schedule';
 import {
   ALL_PRAYERS_LABEL,
   ALL_PRAYERS_PARAM,
@@ -17,7 +18,9 @@ import {
   PrayerAlarm,
   Settings,
 } from '@/domain/types';
-import { useHasWarnings } from '@/components/warnings';
+import { MonthCalendar } from '@/components/month-calendar';
+import { useWarningBadge } from '@/components/warnings';
+import { formatHijri } from '@/domain/hijri';
 import { useAppData } from '@/services/app-state';
 import { useMinuteClock } from '@/services/clock';
 
@@ -71,11 +74,11 @@ const Hero = ({ settings, now, nextAlarm }: { settings: Settings; now: Date; nex
   );
 };
 
-type PillProps = { alarm: PrayerAlarm; fireTime: Date | null; compact: boolean; onToggle: (id: string) => void };
+type PillProps = { alarm: PrayerAlarm; fireTime: Date | null; compact: boolean; dimmed?: boolean; onToggle: (id: string) => void };
 
 const shortOffset = (minutes: number) => (minutes === 0 ? 'Adhan' : `${minutes < 0 ? '−' : '+'}${Math.abs(minutes)}m`);
 
-const AlarmPill = ({ alarm, fireTime, compact, onToggle }: PillProps) => {
+const AlarmPill = ({ alarm, fireTime, compact, dimmed = false, onToggle }: PillProps) => {
   const c = useColors();
   const tint = alarm.kind === AlarmKind.Full ? c.gold : c.accent;
   const title = fireTime ? formatTime(fireTime) : describeOffset(alarm.offsetMinutes);
@@ -87,13 +90,13 @@ const AlarmPill = ({ alarm, fireTime, compact, onToggle }: PillProps) => {
   return (
     <Tap
       accessibilityRole="button"
-      accessibilityLabel={`${KIND_LABEL[alarm.kind]}, ${title}, ${subtitle}, ${alarm.enabled ? 'on' : 'off'}`}
+      accessibilityLabel={`${KIND_LABEL[alarm.kind]}, ${title}, ${subtitle}, ${alarm.enabled ? 'on' : 'off'}${dimmed ? ', does not ring on this day' : ''}`}
       accessibilityHint="Opens the alarm. Long press to turn it on or off."
       accessibilityActions={[{ name: 'activate' }, { name: 'toggle', label: alarm.enabled ? 'Turn off' : 'Turn on' }]}
       onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'toggle' ? onToggle(alarm.id) : openEditor(alarm.id))}
       onPress={() => openEditor(alarm.id)}
       onLongPress={() => onToggle(alarm.id)}
-      style={[compact ? styles.chip : styles.pill, { backgroundColor: alarm.enabled ? c.accentSoft : c.card, borderColor: alarm.enabled ? c.accent : compact ? c.muted : c.border }]}
+      style={[dimmed && styles.dimmed, compact ? styles.chip : styles.pill, { backgroundColor: alarm.enabled ? c.accentSoft : c.card, borderColor: alarm.enabled ? c.accent : compact ? c.muted : c.border }]}
     >
       <Icon name={!alarm.enabled && compact ? IconName.BellOff : KIND_ICON[alarm.kind]} color={alarm.enabled ? tint : c.muted} size={compact ? 14 : 16} />
       {compact ? (
@@ -126,12 +129,40 @@ export default function TodayScreen() {
   const { alarms, settings, loadFailed, toggleAlarm } = useAppData();
   const c = useColors();
   const now = useMinuteClock();
-  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const times = useMemo(() => prayerTimesFor(settings, new Date(dayStart + 12 * 3_600_000)), [settings, dayStart]);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+  const day = picked === null ? today : new Date(picked);
+  const dayOffset = Math.round((day.getTime() - today.getTime()) / 86_400_000);
+  const isToday = dayOffset === 0;
+  const times = prayerTimesFor(settings, day);
+  const pickDay = (date: Date) => setPicked(Math.round((date.getTime() - today.getTime()) / 86_400_000) === 0 ? null : date.getTime());
+  const shiftDay = (by: number) => pickDay(new Date(day.getFullYear(), day.getMonth(), day.getDate() + by, 12));
+  const chooseDay = (date: Date) => {
+    pickDay(date);
+    setCalendarOpen(false);
+  };
+  const swipe = Gesture.Pan()
+    .runOnJS(true)
+    .activeOffsetX([-25, 25])
+    .failOffsetY([-15, 15])
+    .onEnd(({ translationX }) => {
+      if (Math.abs(translationX) < 60) return;
+      const towardsStart = translationX > 0 !== I18nManager.isRTL;
+      shiftDay(towardsStart ? -1 : 1);
+    });
+  const dayTitle = isToday ? 'Today' : dayOffset === 1 ? 'Tomorrow' : dayOffset === -1 ? 'Yesterday' : day.toLocaleDateString([], { weekday: 'long' });
+  const dayDate = `${day.toLocaleDateString([], { day: 'numeric', month: 'short', year: day.getFullYear() === now.getFullYear() ? undefined : 'numeric' })} · ${formatHijri(day)}`;
+  const announcedDay = useRef(day.getTime());
+  useEffect(() => {
+    if (announcedDay.current === day.getTime()) return;
+    announcedDay.current = day.getTime();
+    AccessibilityInfo.announceForAccessibility(`${dayTitle}, ${dayDate}`);
+  });
   const upcoming = useMemo(() => buildOccurrences(settings, alarms, now, SCHEDULE_DAYS)[0], [settings, alarms, now]);
   const next = useMemo(() => nextPrayer(settings, now), [settings, now]);
 
-  const hasWarnings = useHasWarnings();
+  const warningBadge = useWarningBadge();
   const everyPrayer = sortByOffset(alarms.filter((a) => a.allPrayers));
 
   const toggle = (id: string) => toggleAlarm(id).catch((e) => Alert.alert('Could not save', String(e?.message ?? e)));
@@ -140,27 +171,21 @@ export default function TodayScreen() {
     <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.container} contentInsetAdjustmentBehavior="automatic">
       <Stack.Screen
         options={{
-          headerRight: () => (
-            <View style={styles.headerActions}>
-              {hasWarnings && (
-                <Link href="/settings" asChild>
-                  <Pressable accessibilityRole="button" accessibilityLabel="Warnings" accessibilityHint="Opens Settings to fix them" hitSlop={12}>
-                    <Icon name={IconName.Warning} color={c.gold} size={22} />
-                  </Pressable>
-                </Link>
-              )}
-              <Link href="/schedule" asChild>
-                <Pressable accessibilityRole="button" accessibilityLabel="Schedule" hitSlop={12}>
-                  <Icon name={IconName.Calendar} color={c.accent} size={22} />
-                </Pressable>
-              </Link>
-              <Link href="/settings" asChild>
-                <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12}>
-                  <Icon name={IconName.Settings} color={c.accent} size={22} />
-                </Pressable>
-              </Link>
-            </View>
-          ),
+          headerRight: () =>
+            warningBadge.visible && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Warnings"
+                accessibilityHint="Opens Settings to see them"
+                hitSlop={12}
+                onPress={() => {
+                  warningBadge.acknowledge();
+                  router.navigate('/(settings)/settings');
+                }}
+              >
+                <Icon name={IconName.Warning} color={c.gold} size={22} />
+              </Pressable>
+            ),
         }}
       />
 
@@ -172,20 +197,51 @@ export default function TodayScreen() {
         <Banner
           icon={IconName.Location}
           text="Set your location to calculate prayer times."
-          action={{ title: 'Set location', onPress: () => router.push('/settings') }}
+          action={{ title: 'Set location', onPress: () => router.navigate('/(settings)/settings') }}
         />
       )}
 
       {times && <Hero settings={settings} now={now} nextAlarm={upcoming && { title: upcoming.alarm.label || `${PRAYER_LABEL[upcoming.prayer]} · ${describeOffset(upcoming.alarm.offsetMinutes)}`, time: upcoming.fireAt, kind: upcoming.alarm.kind }} />}
 
-      <Label style={styles.timelineLabel}>Today</Label>
+      <View style={styles.dayBar}>
+        <Tap accessibilityRole="button" accessibilityLabel="Previous day" onPress={() => shiftDay(-1)} style={styles.dayNav}>
+          <Icon name={IconName.ChevronBack} color={c.accent} size={18} />
+        </Tap>
+        <Tap
+          accessibilityRole="button"
+          accessibilityLabel={`${dayTitle}, ${dayDate}`}
+          accessibilityHint={calendarOpen ? 'Closes the calendar' : 'Opens a calendar to pick a day'}
+          accessibilityState={{ expanded: calendarOpen }}
+          onPress={() => setCalendarOpen((open) => !open)}
+          style={styles.dayTitle}
+        >
+          <Body style={styles.dayName}>{dayTitle}</Body>
+          <Text style={[styles.dayDate, { color: c.muted }]}>{dayDate}</Text>
+        </Tap>
+        <Tap accessibilityRole="button" accessibilityLabel="Next day" onPress={() => shiftDay(1)} style={styles.dayNav}>
+          <Icon name={IconName.ChevronForward} color={c.accent} size={18} />
+        </Tap>
+      </View>
 
+      {!isToday && (
+        <Tap accessibilityRole="button" onPress={() => setPicked(null)} style={[styles.backToToday, { backgroundColor: c.accentSoft }]}>
+          <Text style={{ color: c.accent, fontWeight: '700', fontSize: 14 }}>Back to today</Text>
+        </Tap>
+      )}
+
+      {calendarOpen && (
+        <Card style={styles.calendarCard}>
+          <MonthCalendar key={`${day.getFullYear()}-${day.getMonth()}`} selected={day} today={today} onSelect={chooseDay} />
+        </Card>
+      )}
+
+      <GestureDetector gesture={swipe}>
       <Card style={styles.timelineCard}>
         {PRAYERS.map((prayer) => {
           const time = times?.[prayer];
           const isSunrise = prayer === Prayer.Sunrise;
-          const passed = !!time && time <= now;
-          const isNext = next?.prayer === prayer && next.time.getTime() === time?.getTime();
+          const passed = isToday && !!time && time <= now;
+          const isNext = isToday && next?.prayer === prayer && next.time.getTime() === time?.getTime();
           const prayerAlarms = sortByOffset(alarms.filter((a) => !a.allPrayers && a.prayer === prayer));
           const dim = passed && !isNext && { color: c.muted };
           return (
@@ -209,6 +265,7 @@ export default function TodayScreen() {
                       alarm={alarm}
                       fireTime={time ? new Date(time.getTime() + alarm.offsetMinutes * 60_000) : null}
                       compact={settings.compactAlarms}
+                      dimmed={!alarm.weekdays.includes(isoWeekday(day))}
                       onToggle={toggle}
                     />
                   ))}
@@ -218,6 +275,7 @@ export default function TodayScreen() {
           );
         })}
       </Card>
+      </GestureDetector>
 
       <Card>
         <View style={styles.sectionHeader}>
@@ -231,7 +289,7 @@ export default function TodayScreen() {
         {everyPrayer.length > 0 && (
           <View style={styles.pills}>
             {everyPrayer.map((alarm) => (
-              <AlarmPill key={alarm.id} alarm={alarm} fireTime={null} compact={settings.compactAlarms} onToggle={toggle} />
+              <AlarmPill key={alarm.id} alarm={alarm} fireTime={null} compact={settings.compactAlarms} dimmed={!alarm.weekdays.includes(isoWeekday(day))} onToggle={toggle} />
             ))}
           </View>
         )}
@@ -246,7 +304,6 @@ export default function TodayScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 14, paddingBottom: 56 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 24 },
   hero: {
     borderRadius: 20,
     borderCurve: 'continuous',
@@ -276,9 +333,16 @@ const styles = StyleSheet.create({
   pillTitle: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   pillSubtitle: { fontSize: 12, maxWidth: 170 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 22, borderWidth: 1, paddingHorizontal: 10, minHeight: 44, borderCurve: 'continuous' },
+  dimmed: { opacity: 0.45 },
   chipText: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   addButton: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  timelineLabel: { marginTop: 6, marginStart: 4 },
+  calendarCard: { padding: 8 },
+  dayBar: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
+  dayNav: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  dayTitle: { flex: 1, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
+  dayName: { fontSize: 17, fontWeight: '700' },
+  dayDate: { fontSize: 13 },
+  backToToday: { alignSelf: 'center', borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
   timelineCard: { padding: 6, gap: 2 },
   prayerRow: { gap: 8, borderWidth: 1.5, borderColor: 'transparent', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, borderCurve: 'continuous' },
   prayerHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },

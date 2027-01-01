@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import AlarmScheduler from 'react-native-alarm-scheduler';
 
@@ -7,6 +7,9 @@ import { Banner, ButtonTone, IconName } from '@/components/ui';
 import { SCHEDULE_DAYS, buildOccurrences, findDuplicates } from '@/domain/schedule';
 import { useAppData } from '@/services/app-state';
 import { useMinuteClock } from '@/services/clock';
+import { hasUnseen, pruneSeen, WarningKind } from '@/domain/warnings';
+import { loadSeenWarnings, saveSeenWarnings } from '@/services/storage';
+
 
 const useWarningFlags = () => {
   const { permissions, lastSchedule, alarms, settings } = useAppData();
@@ -15,6 +18,7 @@ const useWarningFlags = () => {
   return {
     duplicates,
     permissions,
+    lastSchedule,
     nativeBlocked: !!permissions && !permissions.canScheduleExactAlarms,
     fullScreenBlocked: Platform.OS === 'android' && permissions?.canUseFullScreenIntent === false,
     scheduleFailed: !!lastSchedule && (lastSchedule.failed > 0 || !!lastSchedule.error),
@@ -22,9 +26,40 @@ const useWarningFlags = () => {
   };
 };
 
-export const useHasWarnings = () => {
-  const { nativeBlocked, fullScreenBlocked, scheduleFailed, truncated, duplicates } = useWarningFlags();
-  return nativeBlocked || fullScreenBlocked || scheduleFailed || truncated || duplicates;
+export const useWarningBadge = () => {
+  const { nativeBlocked, fullScreenBlocked, scheduleFailed, truncated, duplicates, permissions, lastSchedule } = useWarningFlags();
+  const flags: Record<WarningKind, boolean> = {
+    [WarningKind.Duplicates]: duplicates,
+    [WarningKind.NativeBlocked]: nativeBlocked,
+    [WarningKind.FullScreenBlocked]: fullScreenBlocked,
+    [WarningKind.ScheduleFailed]: scheduleFailed,
+    [WarningKind.Truncated]: truncated,
+  };
+  const active = Object.values(WarningKind).filter((kind) => flags[kind]);
+  const activeKey = active.join(',');
+  const settled = permissions !== null && lastSchedule !== null;
+  const [seen, setSeen] = useState<WarningKind[] | null>(null);
+  const [prunedFor, setPrunedFor] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadSeenWarnings()
+      .then(setSeen)
+      .catch(() => setSeen([]));
+  }, []);
+
+  useEffect(() => {
+    if (seen) saveSeenWarnings(seen).catch(() => {});
+  }, [seen]);
+
+  if (seen && settled && prunedFor !== activeKey) {
+    setPrunedFor(activeKey);
+    const stillActive = pruneSeen(seen, active);
+    if (stillActive.length !== seen.length) setSeen(stillActive);
+  }
+
+  const visible = !!seen && settled && hasUnseen(seen, active);
+  const acknowledge = () => setSeen(active);
+  return { visible, acknowledge };
 };
 
 export const Warnings = () => {

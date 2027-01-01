@@ -1,9 +1,11 @@
-import { Stack, ThemeProvider } from 'expo-router';
+import { ThemeProvider } from 'expo-router';
+import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { darkTheme, lightTheme } from '@/components/ui';
+import { darkTheme, lightTheme, palette } from '@/components/ui';
 import { AppDataProvider, useAppData } from '@/services/app-state';
 
 SplashScreen.preventAutoHideAsync();
@@ -18,17 +20,28 @@ const HideSplashWhenReady = () => {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? darkTheme : lightTheme}>
-      <AppDataProvider>
-        <HideSplashWhenReady />
-        <Stack screenOptions={{ headerShadowVisible: false, headerLargeTitleShadowVisible: false }}>
-          <Stack.Screen name="index" options={{ title: 'Prayer Alarms' }} />
-          <Stack.Screen name="alarm/[id]" options={{ title: 'Alarm' }} />
-          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
-          <Stack.Screen name="schedule" options={{ title: 'Schedule' }} />
-        </Stack>
-      </AppDataProvider>
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={colorScheme === 'dark' ? darkTheme : lightTheme}>
+        <AppDataProvider>
+          <HideSplashWhenReady />
+          <NativeTabs tintColor={colors.accent}>
+            <NativeTabs.Trigger name="(index)">
+              <NativeTabs.Trigger.Icon sf="clock.fill" md="schedule" />
+              <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
+            </NativeTabs.Trigger>
+            <NativeTabs.Trigger name="(qibla)">
+              <NativeTabs.Trigger.Icon sf="location.north.circle.fill" md="explore" />
+              <NativeTabs.Trigger.Label>Qibla</NativeTabs.Trigger.Label>
+            </NativeTabs.Trigger>
+            <NativeTabs.Trigger name="(settings)">
+              <NativeTabs.Trigger.Icon sf="gearshape.fill" md="settings" />
+              <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
+            </NativeTabs.Trigger>
+          </NativeTabs>
+        </AppDataProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }

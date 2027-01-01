@@ -20,7 +20,7 @@ export const prayerTimesFor = (settings: Settings, date: Date): Record<Prayer, D
 export const isInWindow = (timestamp: number, from: number, until: number): boolean =>
   Number.isFinite(timestamp) && timestamp >= from && timestamp <= until;
 
-const isoWeekday = (date: Date): Weekday => (date.getDay() || 7) as Weekday;
+export const isoWeekday = (date: Date): Weekday => (date.getDay() || 7) as Weekday;
 
 export const isTimeSensitive = (alarm: PrayerAlarm): boolean => alarm.timeSensitive ?? alarm.offsetMinutes === 0;
 
