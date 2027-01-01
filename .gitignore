@@ -47,3 +47,6 @@ example
 .claude/skills/expo-app-intents
 .claude/skills/react-native-alarm-scheduler
 # @generated expo skills end
+
+# Play service-account key for eas submit
+*service-account*.json

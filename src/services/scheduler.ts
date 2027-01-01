@@ -10,6 +10,8 @@ import { loadAlarms, loadSettings } from './storage';
 const IOS_NOTIFICATION_CAP = 60;
 const MINI_RING_SECONDS = 30;
 const CHANNEL_ID = 'prayer-reminders';
+const RENEW_REMINDER_LEAD_MS = 24 * 60 * 60_000;
+const RENEW_REMINDER_HOUR = 12;
 // Never cancel alarms ringing now or due within DUE_SOON_MS: cancelling stops an Android ring, and a past timestamp is rolled to tomorrow natively.
 const RINGING_WINDOW_MS = 10 * 60_000;
 const DUE_SOON_MS = 2 * 60_000;
@@ -85,6 +87,16 @@ export const testAlarm = async (alarm: PrayerAlarm) => {
   return native;
 };
 
+const scheduleRenewReminder = (date: Date) =>
+  Notifications.scheduleNotificationAsync({
+    content: {
+      title: 'Keep your prayer alarms on',
+      body: 'Open Prayer Alarms to schedule the next few days. Alarms stop after tomorrow if the app stays closed.',
+      data: { fireAt: date.getTime() },
+    },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL_ID },
+  });
+
 const rescheduleNow = async () => {
   const [settings, alarms, permissions] = await Promise.all([
     loadSettings(),
@@ -113,13 +125,18 @@ const rescheduleNow = async () => {
   const notificationCandidates = occurrences.filter((o) => !native.includes(o));
   const notifications = notificationCandidates.slice(0, Platform.OS === 'ios' ? IOS_NOTIFICATION_CAP : undefined);
 
+  const truncated = notifications.length < notificationCandidates.length;
+  const lastCovered = (truncated ? notifications : occurrences).at(-1);
   const results = await Promise.allSettled([
     ...native.map(scheduleNativeAlarm),
     ...notifications.map(scheduleNotification),
   ]);
+  const renewAt = lastCovered && new Date(lastCovered.fireAt.getTime() - RENEW_REMINDER_LEAD_MS);
+  renewAt?.setHours(RENEW_REMINDER_HOUR, 0, 0, 0);
+  if (renewAt && renewAt.getTime() > keepUntil) await scheduleRenewReminder(renewAt).catch((error) => console.warn('Renew reminder failed', error));
   const failed = results.filter((r) => r.status === 'rejected');
   if (failed.length) console.warn(`${failed.length} prayer alarms failed to schedule`, failed[0]);
-  return { scheduled: results.length - failed.length, failed: failed.length, truncated: notifications.length < notificationCandidates.length };
+  return { scheduled: results.length - failed.length, failed: failed.length, truncated };
 };
 
 let queue: Promise<unknown> = Promise.resolve();

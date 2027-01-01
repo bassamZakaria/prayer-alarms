@@ -8,6 +8,8 @@ import { useColorScheme } from 'react-native';
 import { darkTheme, lightTheme, palette } from '@/components/ui';
 import { AppDataProvider, useAppData } from '@/services/app-state';
 
+export { ErrorBoundary } from 'expo-router';
+
 SplashScreen.preventAutoHideAsync();
 
 const HideSplashWhenReady = () => {
