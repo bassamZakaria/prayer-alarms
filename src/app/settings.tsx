@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert, Linking, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button, ButtonTone, Card, Icon, IconName, Label, Tap, Segmented, useColors } from '@/components/ui';
+import { Warnings } from '@/components/warnings';
 import { AsrMadhab, CalcMethod } from '@/domain/types';
 import { useAppData } from '@/services/app-state';
 
@@ -93,6 +94,8 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.container} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <Warnings />
+
       <Card>
         <View style={styles.locationHeader}>
           <View style={[styles.iconBadge, { backgroundColor: c.accentSoft }]}>

@@ -1,7 +1,6 @@
 import { Link, router, Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import AlarmScheduler from 'react-native-alarm-scheduler';
+import { Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Banner, Body, ButtonTone, Card, Icon, IconName, KIND_ICON, Label, Tap, useColors } from '@/components/ui';
 import { buildOccurrences, describeOffset, formatCountdown, formatTime, nextPrayer, prayerTimesFor } from '@/domain/schedule';
@@ -18,6 +17,7 @@ import {
   PrayerAlarm,
   Settings,
 } from '@/domain/types';
+import { useHasWarnings } from '@/components/warnings';
 import { useAppData } from '@/services/app-state';
 
 const useMinuteClock = () => {
@@ -145,7 +145,7 @@ const AddButton = ({ onPress, label }: { onPress: () => void; label: string }) =
 };
 
 export default function TodayScreen() {
-  const { alarms, settings, permissions, lastSchedule, loadFailed, toggleAlarm } = useAppData();
+  const { alarms, settings, loadFailed, toggleAlarm } = useAppData();
   const c = useColors();
   const now = useMinuteClock();
   const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -153,7 +153,7 @@ export default function TodayScreen() {
   const upcoming = useMemo(() => buildOccurrences(settings, alarms, now, 7)[0], [settings, alarms, now]);
   const next = useMemo(() => nextPrayer(settings, now), [settings, now]);
 
-  const nativeBlocked = permissions && !permissions.canScheduleExactAlarms;
+  const hasWarnings = useHasWarnings();
   const everyPrayer = sortByOffset(alarms.filter((a) => a.allPrayers));
 
   const toggle = (id: string) => toggleAlarm(id).catch((e) => Alert.alert('Could not save', String(e?.message ?? e)));
@@ -163,11 +163,20 @@ export default function TodayScreen() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Link href="/settings" asChild>
-              <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12}>
-                <Icon name={IconName.Settings} color={c.accent} size={22} />
-              </Pressable>
-            </Link>
+            <View style={styles.headerActions}>
+              {hasWarnings && (
+                <Link href="/settings" asChild>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Warnings" accessibilityHint="Opens Settings to fix them" hitSlop={12}>
+                    <Icon name={IconName.Warning} color={c.gold} size={22} />
+                  </Pressable>
+                </Link>
+              )}
+              <Link href="/settings" asChild>
+                <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12}>
+                  <Icon name={IconName.Settings} color={c.accent} size={22} />
+                </Pressable>
+              </Link>
+            </View>
           ),
         }}
       />
@@ -185,38 +194,6 @@ export default function TodayScreen() {
       )}
 
       {times && <Hero settings={settings} now={now} nextAlarm={upcoming && { title: upcoming.alarm.label || `${PRAYER_LABEL[upcoming.prayer]} · ${describeOffset(upcoming.alarm.offsetMinutes)}`, time: upcoming.fireAt, kind: upcoming.alarm.kind }} />}
-
-      {nativeBlocked && (
-        <Banner
-          icon={IconName.Warning}
-          text={
-            Platform.OS === 'ios'
-              ? 'Full alarms need iOS 26 and alarm permission. Until then they are sent as notifications.'
-              : 'Allow "Alarms & reminders" so mini and full alarms can ring. Until then they are sent as notifications.'
-          }
-          action={permissions.canOpenSettings ? { title: 'Open alarm settings', onPress: () => AlarmScheduler.openAlarmSettingsAsync() } : undefined}
-        />
-      )}
-
-      {Platform.OS === 'android' && permissions?.canUseFullScreenIntent === false && (
-        <Banner
-          icon={IconName.Warning}
-          text="Full alarms will show as a banner on the lock screen until you allow full-screen alerts."
-          action={{ title: 'Allow full-screen alerts', onPress: () => AlarmScheduler.openFullScreenIntentSettingsAsync() }}
-        />
-      )}
-
-      {lastSchedule && (lastSchedule.failed > 0 || lastSchedule.error) && (
-        <Banner icon={IconName.Warning} tone={ButtonTone.Danger} text="Some alarms could not be scheduled. Reopen the app to retry." />
-      )}
-
-      {lastSchedule?.truncated && (
-        <Banner
-          icon={IconName.Warning}
-          text="You have more notifications than iOS can hold for a whole week. Open the app every day, or set up a daily refresh, so the later ones get scheduled."
-          action={{ title: 'Set up daily refresh', onPress: () => router.push('/settings') }}
-        />
-      )}
 
       <Label style={styles.timelineLabel}>Today</Label>
 
@@ -286,6 +263,7 @@ export default function TodayScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 14, paddingBottom: 56 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 24 },
   hero: {
     borderRadius: 28,
     borderCurve: 'continuous',
