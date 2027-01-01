@@ -75,6 +75,8 @@ export enum IconName {
   Repeat = 'repeat',
   Moon = 'moon',
   Sun = 'sun',
+  BellOff = 'bellOff',
+  Calendar = 'calendar',
 }
 
 const ICONS = {
@@ -92,6 +94,8 @@ const ICONS = {
   [IconName.Repeat]: { ios: 'repeat', android: 'repeat' },
   [IconName.Moon]: { ios: 'moon.stars.fill', android: 'bedtime' },
   [IconName.Sun]: { ios: 'sun.max.fill', android: 'light_mode' },
+  [IconName.BellOff]: { ios: 'bell.slash.fill', android: 'notifications_off' },
+  [IconName.Calendar]: { ios: 'calendar', android: 'calendar_today' },
 } as const;
 
 export const KIND_ICON: Record<AlarmKind, IconName> = {

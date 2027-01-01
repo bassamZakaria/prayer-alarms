@@ -97,6 +97,7 @@ export type Settings = {
   longitude: number | null;
   method: CalcMethod;
   madhab: AsrMadhab;
+  compactAlarms: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -104,6 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
   longitude: null,
   method: CalcMethod.MuslimWorldLeague,
   madhab: AsrMadhab.Shafi,
+  compactAlarms: true,
 };
 
 export type Occurrence = {

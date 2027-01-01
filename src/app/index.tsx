@@ -93,15 +93,19 @@ const Hero = ({ settings, now, nextAlarm }: { settings: Settings; now: Date; nex
   );
 };
 
-type PillProps = { alarm: PrayerAlarm; fireTime: Date | null; onToggle: (id: string) => void };
+type PillProps = { alarm: PrayerAlarm; fireTime: Date | null; compact: boolean; onToggle: (id: string) => void };
 
-const AlarmPill = ({ alarm, fireTime, onToggle }: PillProps) => {
+const shortOffset = (minutes: number) => (minutes === 0 ? 'Adhan' : `${minutes < 0 ? '−' : '+'}${Math.abs(minutes)}m`);
+
+const AlarmPill = ({ alarm, fireTime, compact, onToggle }: PillProps) => {
   const c = useColors();
   const tint = alarm.kind === AlarmKind.Full ? c.gold : c.accent;
   const title = fireTime ? formatTime(fireTime) : describeOffset(alarm.offsetMinutes);
-  const subtitle = [alarm.label || (fireTime ? describeOffset(alarm.offsetMinutes) : KIND_LABEL[alarm.kind]), alarm.weekdays.length < 7 ? 'some days' : '']
+  const someDays = alarm.weekdays.length < 7;
+  const subtitle = [alarm.label || (fireTime ? describeOffset(alarm.offsetMinutes) : KIND_LABEL[alarm.kind]), someDays ? 'some days' : '']
     .filter(Boolean)
     .join(' · ');
+  const textColor = alarm.enabled ? c.text : c.muted;
   return (
     <Tap
       accessibilityRole="button"
@@ -111,25 +115,31 @@ const AlarmPill = ({ alarm, fireTime, onToggle }: PillProps) => {
       onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'toggle' ? onToggle(alarm.id) : openEditor(alarm.id))}
       onPress={() => openEditor(alarm.id)}
       onLongPress={() => onToggle(alarm.id)}
-      style={[styles.pill, { backgroundColor: alarm.enabled ? c.accentSoft : c.card, borderColor: alarm.enabled ? c.accent : c.border }]}
+      style={[compact ? styles.chip : styles.pill, { backgroundColor: alarm.enabled ? c.accentSoft : c.card, borderColor: alarm.enabled ? c.accent : compact ? c.muted : c.border }]}
     >
-      <Icon name={KIND_ICON[alarm.kind]} color={alarm.enabled ? tint : c.muted} size={16} />
-      <View>
-        <Text style={[styles.pillTitle, { color: alarm.enabled ? c.text : c.muted, textDecorationLine: alarm.enabled ? 'none' : 'line-through' }]}>{title}</Text>
-        <Text style={[styles.pillSubtitle, { color: c.muted }]} numberOfLines={1}>
-          {alarm.enabled ? subtitle : `Off · ${subtitle}`}
-        </Text>
-      </View>
+      <Icon name={!alarm.enabled && compact ? IconName.BellOff : KIND_ICON[alarm.kind]} color={alarm.enabled ? tint : c.muted} size={compact ? 14 : 16} />
+      {compact ? (
+        <>
+          <Text style={[styles.chipText, { color: textColor }]}>{fireTime ? formatTime(fireTime) : shortOffset(alarm.offsetMinutes)}</Text>
+          {someDays && <Icon name={IconName.Calendar} color={c.muted} size={12} />}
+        </>
+      ) : (
+        <View>
+          <Text style={[styles.pillTitle, { color: textColor, textDecorationLine: alarm.enabled ? 'none' : 'line-through' }]}>{title}</Text>
+          <Text style={[styles.pillSubtitle, { color: c.muted }]} numberOfLines={1}>
+            {alarm.enabled ? subtitle : `Off · ${subtitle}`}
+          </Text>
+        </View>
+      )}
     </Tap>
   );
 };
 
-const AddPill = ({ onPress, label }: { onPress: () => void; label: string }) => {
+const AddButton = ({ onPress, label }: { onPress: () => void; label: string }) => {
   const c = useColors();
   return (
-    <Tap accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.addPill, { borderColor: c.accent }]}>
-      <Icon name={IconName.Plus} color={c.accent} size={14} />
-      <Text style={{ color: c.accent, fontWeight: '700', fontSize: 14 }}>Add</Text>
+    <Tap accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.addButton, { borderColor: c.accent }]}>
+      <Icon name={IconName.Plus} color={c.accent} size={16} />
     </Tap>
   );
 };
@@ -211,50 +221,34 @@ export default function TodayScreen() {
       <Label style={styles.timelineLabel}>Today</Label>
 
       <Card style={styles.timelineCard}>
-        {PRAYERS.map((prayer, i) => {
+        {PRAYERS.map((prayer) => {
           const time = times?.[prayer];
           const isSunrise = prayer === Prayer.Sunrise;
           const passed = !!time && time <= now;
           const isNext = next?.prayer === prayer && next.time.getTime() === time?.getTime();
           const prayerAlarms = sortByOffset(alarms.filter((a) => !a.allPrayers && a.prayer === prayer));
-          const last = i === PRAYERS.length - 1;
+          const dim = passed && !isNext && { color: c.muted };
           return (
-            <View key={prayer} style={styles.timelineRow}>
-              <View style={styles.rail}>
-                <View
-                  style={[
-                    styles.railDot,
-                    { backgroundColor: isNext ? c.accent : passed ? c.muted : c.card, borderColor: isNext ? c.accent : c.muted },
-                    isNext && styles.railDotNext,
-                  ]}
-                />
-                {!last && <View style={[styles.railLine, { backgroundColor: c.border }]} />}
+            <View key={prayer} style={[styles.prayerRow, isNext && { backgroundColor: c.accentSoft, borderColor: c.accent }]}>
+              <View style={styles.prayerHeader} accessible accessibilityLabel={`${isNext ? 'Next prayer, ' : ''}${PRAYER_LABEL[prayer]}, ${PRAYER_ARABIC[prayer]}, ${time ? formatTime(time) : 'unknown time'}`}>
+                <View style={styles.prayerNames}>
+                  {isSunrise && <Icon name={IconName.Sun} color={c.gold} size={14} />}
+                  <Body style={[styles.prayerName, isSunrise && styles.sunrise, isNext && { color: c.accent }, dim]}>{PRAYER_LABEL[prayer]}</Body>
+                  <Text style={[styles.prayerArabic, { color: c.muted }]}>{PRAYER_ARABIC[prayer]}</Text>
+                </View>
+                <Body style={[styles.prayerTime, isNext && { color: c.accent }, dim]}>{time ? formatTime(time) : '--:--'}</Body>
               </View>
-              <View style={[styles.timelineBody, isNext && { backgroundColor: c.accentSoft }]}>
-                <View style={styles.prayerHeader}>
-                  <View style={styles.prayerNames}>
-                    {isSunrise && <Icon name={IconName.Sun} color={c.gold} size={16} />}
-                    <Body style={[styles.prayerName, isSunrise && { fontSize: 17, fontWeight: '600' }, passed && !isNext && { color: c.muted }]}>{PRAYER_LABEL[prayer]}</Body>
-                    <Text style={[styles.prayerArabic, { color: c.muted }]}>{PRAYER_ARABIC[prayer]}</Text>
-                    {isNext && (
-                      <View style={[styles.nextBadge, { backgroundColor: c.accent }]}>
-                        <Text style={{ color: c.onAccent, fontSize: 11, fontWeight: '800' }}>NEXT</Text>
-                      </View>
-                    )}
-                  </View>
-                  <Body style={[styles.prayerTime, passed && !isNext && { color: c.muted }]}>{time ? formatTime(time) : '--:--'}</Body>
-                </View>
-                <View style={styles.pills}>
-                  {prayerAlarms.map((alarm) => (
-                    <AlarmPill
-                      key={alarm.id}
-                      alarm={alarm}
-                      fireTime={time ? new Date(time.getTime() + alarm.offsetMinutes * 60_000) : null}
-                      onToggle={toggle}
-                    />
-                  ))}
-                  <AddPill label={`Add alarm for ${PRAYER_LABEL[prayer]}`} onPress={() => openEditor(NEW_ALARM_ID, prayer)} />
-                </View>
+              <View style={styles.pills}>
+                {prayerAlarms.map((alarm) => (
+                  <AlarmPill
+                    key={alarm.id}
+                    alarm={alarm}
+                    fireTime={time ? new Date(time.getTime() + alarm.offsetMinutes * 60_000) : null}
+                    compact={settings.compactAlarms}
+                    onToggle={toggle}
+                  />
+                ))}
+                <AddButton label={`Add alarm for ${PRAYER_LABEL[prayer]}`} onPress={() => openEditor(NEW_ALARM_ID, prayer)} />
               </View>
             </View>
           );
@@ -271,9 +265,9 @@ export default function TodayScreen() {
         </View>
         <View style={styles.pills}>
           {everyPrayer.map((alarm) => (
-            <AlarmPill key={alarm.id} alarm={alarm} fireTime={null} onToggle={toggle} />
+            <AlarmPill key={alarm.id} alarm={alarm} fireTime={null} compact={settings.compactAlarms} onToggle={toggle} />
           ))}
-          <AddPill label={`Add alarm for ${ALL_PRAYERS_LABEL.toLowerCase()}`} onPress={() => openEditor(NEW_ALARM_ID, ALL_PRAYERS_PARAM)} />
+          <AddButton label={`Add alarm for ${ALL_PRAYERS_LABEL.toLowerCase()}`} onPress={() => openEditor(NEW_ALARM_ID, ALL_PRAYERS_PARAM)} />
         </View>
       </Card>
 
@@ -312,24 +306,21 @@ const styles = StyleSheet.create({
   heroAlarmText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600', flex: 1 },
   sectionHeader: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   sectionTitle: { fontSize: 18, fontWeight: '700' },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 14, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, minHeight: 48, borderCurve: 'continuous' },
   pillTitle: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   pillSubtitle: { fontSize: 12, maxWidth: 170 },
-  addPill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', paddingHorizontal: 14, minHeight: 48 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 22, borderWidth: 1, paddingHorizontal: 10, minHeight: 44, borderCurve: 'continuous' },
+  chipText: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  addButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   timelineLabel: { marginTop: 6, marginStart: 4 },
-  timelineCard: { paddingVertical: 10, paddingHorizontal: 10, gap: 0 },
-  timelineRow: { flexDirection: 'row' },
-  rail: { width: 24, alignItems: 'center', paddingTop: 20 },
-  railDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
-  railDotNext: { width: 16, height: 16, borderRadius: 8, boxShadow: '0 0 0 4px rgba(19, 128, 90, 0.2)' },
-  railLine: { flex: 1, width: 2, marginTop: 4, borderRadius: 1 },
-  timelineBody: { flex: 1, gap: 10, padding: 12, borderRadius: 16, borderCurve: 'continuous', marginBottom: 4 },
+  timelineCard: { padding: 6, gap: 2 },
+  prayerRow: { gap: 8, borderWidth: 1.5, borderColor: 'transparent', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, borderCurve: 'continuous' },
   prayerHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   prayerNames: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, flexShrink: 1 },
-  prayerName: { fontSize: 20, fontWeight: '700' },
-  prayerArabic: { fontSize: 16 },
-  prayerTime: { fontSize: 20, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 0 },
-  nextBadge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  prayerName: { fontSize: 18, fontWeight: '700' },
+  sunrise: { fontSize: 16, fontWeight: '600' },
+  prayerArabic: { fontSize: 15 },
+  prayerTime: { fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 0 },
   hint: { textAlign: 'center', fontSize: 13 },
 });

@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
 import { useState } from 'react';
-import { Alert, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button, ButtonTone, Card, Icon, IconName, Label, Tap, Segmented, useColors } from '@/components/ui';
 import { AsrMadhab, CalcMethod } from '@/domain/types';
@@ -136,6 +136,20 @@ export default function SettingsScreen() {
         <Text style={{ color: c.muted, fontSize: 13 }}>{"Standard is used by the Shafi'i, Maliki and Hanbali schools."}</Text>
       </Card>
 
+      <Card>
+        <Label>Display</Label>
+        <View style={styles.switchRow}>
+          <Text style={{ color: c.text, fontSize: 16, flex: 1 }}>Compact alarms</Text>
+          <Switch
+            accessibilityLabel="Compact alarms"
+            trackColor={{ true: c.accent }}
+            value={settings.compactAlarms}
+            onValueChange={(compactAlarms) => updateSettings({ compactAlarms }).catch(saveError)}
+          />
+        </View>
+        <Text style={{ color: c.muted, fontSize: 13 }}>Show each alarm as an icon with its time or offset. Turn off to see labels and offsets.</Text>
+      </Card>
+
       {Platform.OS === 'ios' && (
         <Card>
           <View style={styles.locationHeader}>
@@ -185,6 +199,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   container: { padding: 16, gap: 14, paddingBottom: 48 },
   locationHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconBadge: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
