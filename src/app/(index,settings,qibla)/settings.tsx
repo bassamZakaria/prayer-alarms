@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { ADHAN_CHANGES, ADHAN_CREDIT, ADHAN_LABEL, ADHANS, LICENCE_URL } from '@/domain/adhan';
 import { Body, Button, ButtonTone, Card, Icon, IconName, Label, Tap, Segmented, useColors } from '@/components/ui';
 import { Warnings } from '@/components/warnings';
 import { AsrMadhab, CalcMethod } from '@/domain/types';
@@ -210,6 +211,31 @@ export default function SettingsScreen() {
             </Tap>
           );
         })}
+      </Card>
+
+      <Card>
+        <Label>Adhan recordings</Label>
+        {ADHANS.map((adhan) => {
+          const { author, licence, sourceUrl } = ADHAN_CREDIT[adhan];
+          const licenceUrl = LICENCE_URL[licence];
+          return (
+            <Text key={adhan} style={{ color: c.muted, fontSize: 13 }}>
+              {ADHAN_LABEL[adhan]} by {author}.{' '}
+              <Text style={{ color: c.accent }} accessibilityRole="link" onPress={() => Linking.openURL(sourceUrl)}>
+                Source
+              </Text>
+              {' · '}
+              {licenceUrl ? (
+                <Text style={{ color: c.accent }} accessibilityRole="link" onPress={() => Linking.openURL(licenceUrl)}>
+                  {licence}
+                </Text>
+              ) : (
+                licence
+              )}
+            </Text>
+          );
+        })}
+        <Text style={{ color: c.muted, fontSize: 13 }}>{ADHAN_CHANGES}</Text>
       </Card>
     </ScrollView>
   );
