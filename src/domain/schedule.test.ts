@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { buildOccurrences, describeOffset, formatCountdown, isInWindow, isTimeSensitive, nextPrayer, prayerTimesFor } from './schedule';
+import { buildOccurrences, describeOffset, findDuplicates, formatCountdown, isInWindow, isTimeSensitive, nextPrayer, prayerTimesFor } from './schedule';
 import { ALL_WEEKDAYS, AlarmKind, DAILY_PRAYERS, DEFAULT_SETTINGS, Prayer, PrayerAlarm, Settings } from './types';
 
 const cairo: Settings = { ...DEFAULT_SETTINGS, latitude: 30.0444, longitude: 31.2357 };
@@ -124,4 +124,25 @@ it('isTimeSensitive defaults to on only for at-adhan alarms and honours the user
   expect(isTimeSensitive(alarm({ offsetMinutes: -10 }))).toBe(false);
   expect(isTimeSensitive(alarm({ offsetMinutes: -10, timeSensitive: true }))).toBe(true);
   expect(isTimeSensitive(alarm({ offsetMinutes: 0, timeSensitive: false }))).toBe(false);
+});
+
+describe('findDuplicates', () => {
+  const now = new Date(2027, 0, 1, 0, 0);
+
+  it('flags an every-prayer alarm that rings with a same-type prayer alarm', () => {
+    const occurrences = buildOccurrences(cairo, [alarm({ id: 'fajr' }), alarm({ id: 'all', allPrayers: true })], now, 1);
+    const dupes = findDuplicates(occurrences);
+    expect([...dupes].map((o) => o.alarm.id).sort()).toEqual(['all', 'fajr']);
+    expect([...dupes].every((o) => o.prayer === Prayer.Fajr)).toBe(true);
+  });
+
+  it('ignores same-minute alarms of different types and different minutes', () => {
+    const occurrences = buildOccurrences(
+      cairo,
+      [alarm({ id: 'note' }), alarm({ id: 'full', kind: AlarmKind.Full }), alarm({ id: 'early', offsetMinutes: -5 })],
+      now,
+      1,
+    );
+    expect(findDuplicates(occurrences).size).toBe(0);
+  });
 });

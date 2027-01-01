@@ -26,6 +26,7 @@ export default function RootLayout() {
           <Stack.Screen name="index" options={{ title: 'Prayer Alarms' }} />
           <Stack.Screen name="alarm/[id]" options={{ title: 'Alarm' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="schedule" options={{ title: 'Schedule' }} />
         </Stack>
       </AppDataProvider>
     </ThemeProvider>

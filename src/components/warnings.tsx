@@ -1,12 +1,19 @@
+import { router } from 'expo-router';
+import { useMemo } from 'react';
 import { Platform } from 'react-native';
 import AlarmScheduler from 'react-native-alarm-scheduler';
 
 import { Banner, ButtonTone, IconName } from '@/components/ui';
+import { SCHEDULE_DAYS, buildOccurrences, findDuplicates } from '@/domain/schedule';
 import { useAppData } from '@/services/app-state';
+import { useMinuteClock } from '@/services/clock';
 
 const useWarningFlags = () => {
-  const { permissions, lastSchedule } = useAppData();
+  const { permissions, lastSchedule, alarms, settings } = useAppData();
+  const now = useMinuteClock();
+  const duplicates = useMemo(() => findDuplicates(buildOccurrences(settings, alarms, now, SCHEDULE_DAYS)).size > 0, [settings, alarms, now]);
   return {
+    duplicates,
     permissions,
     nativeBlocked: !!permissions && !permissions.canScheduleExactAlarms,
     fullScreenBlocked: Platform.OS === 'android' && permissions?.canUseFullScreenIntent === false,
@@ -16,14 +23,21 @@ const useWarningFlags = () => {
 };
 
 export const useHasWarnings = () => {
-  const { nativeBlocked, fullScreenBlocked, scheduleFailed, truncated } = useWarningFlags();
-  return nativeBlocked || fullScreenBlocked || scheduleFailed || truncated;
+  const { nativeBlocked, fullScreenBlocked, scheduleFailed, truncated, duplicates } = useWarningFlags();
+  return nativeBlocked || fullScreenBlocked || scheduleFailed || truncated || duplicates;
 };
 
 export const Warnings = () => {
-  const { permissions, nativeBlocked, fullScreenBlocked, scheduleFailed, truncated } = useWarningFlags();
+  const { permissions, nativeBlocked, fullScreenBlocked, scheduleFailed, truncated, duplicates } = useWarningFlags();
   return (
     <>
+      {duplicates && (
+        <Banner
+          icon={IconName.Warning}
+          text="Some alarms ring at the same minute as another alarm of the same type."
+          action={{ title: 'View schedule', onPress: () => router.push('/schedule') }}
+        />
+      )}
       {nativeBlocked && (
         <Banner
           icon={IconName.Warning}

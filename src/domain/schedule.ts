@@ -71,6 +71,16 @@ export const buildOccurrences = (
   return occurrences.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
 };
 
+export const SCHEDULE_DAYS = 7;
+
+const duplicateKey = (o: Occurrence) => `${Math.floor(o.fireAt.getTime() / 60_000)}:${o.alarm.kind}`;
+
+export const findDuplicates = (occurrences: Occurrence[]): Set<Occurrence> => {
+  const counts = new Map<string, number>();
+  for (const o of occurrences) counts.set(duplicateKey(o), (counts.get(duplicateKey(o)) ?? 0) + 1);
+  return new Set(occurrences.filter((o) => counts.get(duplicateKey(o))! > 1));
+};
+
 export const describeOffset = (minutes: number): string => {
   if (minutes === 0) return 'At adhan';
   const abs = Math.abs(minutes);

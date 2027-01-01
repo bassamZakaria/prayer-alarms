@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextStyle,
+  AccessibilityRole,
   View,
   ViewStyle,
 } from 'react-native';
@@ -108,11 +109,15 @@ export const Icon = ({ name, color, size = 18 }: { name: IconName; color: string
   <SymbolView name={ICONS[name]} tintColor={color} size={size} style={{ width: size, height: size }} />
 );
 
-type TextProps = { children: ReactNode; style?: StyleProp<TextStyle> };
+type TextProps = { children: ReactNode; style?: StyleProp<TextStyle>; accessibilityRole?: AccessibilityRole };
 
-export const Label = ({ children, style }: TextProps) => {
+export const Label = ({ children, style, ...props }: TextProps) => {
   const c = useColors();
-  return <Text style={[styles.label, { color: c.muted }, style]}>{children}</Text>;
+  return (
+    <Text {...props} style={[styles.label, { color: c.muted }, style]}>
+      {children}
+    </Text>
+  );
 };
 
 export const Body = ({ children, style }: TextProps) => {

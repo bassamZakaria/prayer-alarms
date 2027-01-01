@@ -1,9 +1,9 @@
 import { Link, router, Stack } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Banner, Body, ButtonTone, Card, Icon, IconName, KIND_ICON, Label, Tap, useColors } from '@/components/ui';
-import { buildOccurrences, describeOffset, formatCountdown, formatTime, nextPrayer, prayerTimesFor } from '@/domain/schedule';
+import { SCHEDULE_DAYS, buildOccurrences, describeOffset, formatCountdown, formatTime, nextPrayer, prayerTimesFor } from '@/domain/schedule';
 import {
   ALL_PRAYERS_LABEL,
   ALL_PRAYERS_PARAM,
@@ -19,25 +19,7 @@ import {
 } from '@/domain/types';
 import { useHasWarnings } from '@/components/warnings';
 import { useAppData } from '@/services/app-state';
-
-const useMinuteClock = () => {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const schedule = () => {
-      const current = new Date();
-      setNow(current);
-      timer = setTimeout(schedule, 60_000 - (current.getTime() % 60_000) + 50);
-    };
-    schedule();
-    const sub = AppState.addEventListener('change', (state) => state === 'active' && setNow(new Date()));
-    return () => {
-      clearTimeout(timer);
-      sub.remove();
-    };
-  }, []);
-  return now;
-};
+import { useMinuteClock } from '@/services/clock';
 
 const openEditor = (id: string, prayer?: string) => router.push({ pathname: '/alarm/[id]', params: prayer ? { id, prayer } : { id } });
 
@@ -146,7 +128,7 @@ export default function TodayScreen() {
   const now = useMinuteClock();
   const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const times = useMemo(() => prayerTimesFor(settings, new Date(dayStart + 12 * 3_600_000)), [settings, dayStart]);
-  const upcoming = useMemo(() => buildOccurrences(settings, alarms, now, 7)[0], [settings, alarms, now]);
+  const upcoming = useMemo(() => buildOccurrences(settings, alarms, now, SCHEDULE_DAYS)[0], [settings, alarms, now]);
   const next = useMemo(() => nextPrayer(settings, now), [settings, now]);
 
   const hasWarnings = useHasWarnings();
@@ -167,6 +149,11 @@ export default function TodayScreen() {
                   </Pressable>
                 </Link>
               )}
+              <Link href="/schedule" asChild>
+                <Pressable accessibilityRole="button" accessibilityLabel="Schedule" hitSlop={12}>
+                  <Icon name={IconName.Calendar} color={c.accent} size={22} />
+                </Pressable>
+              </Link>
               <Link href="/settings" asChild>
                 <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12}>
                   <Icon name={IconName.Settings} color={c.accent} size={22} />

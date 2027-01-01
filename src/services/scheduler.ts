@@ -3,11 +3,10 @@ import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 import AlarmScheduler from 'react-native-alarm-scheduler';
 
-import { buildOccurrences, describeOffset, formatTime, isInWindow, isTimeSensitive } from '@/domain/schedule';
+import { SCHEDULE_DAYS, buildOccurrences, describeOffset, formatTime, isInWindow, isTimeSensitive } from '@/domain/schedule';
 import { AlarmKind, Occurrence, PRAYER_LABEL } from '@/domain/types';
 import { loadAlarms, loadSettings } from './storage';
 
-const HORIZON_DAYS = 7;
 const IOS_NOTIFICATION_CAP = 60;
 const MINI_RING_SECONDS = 30;
 const CHANNEL_ID = 'prayer-reminders';
@@ -97,7 +96,7 @@ const rescheduleNow = async () => {
     ...existingAlarms.filter((a) => !isProtected(a.timestamp)).map((a) => AlarmScheduler.cancelAlarmAsync(a.id)),
   ]);
 
-  const occurrences = buildOccurrences(settings, alarms, new Date(keepUntil), HORIZON_DAYS);
+  const occurrences = buildOccurrences(settings, alarms, new Date(keepUntil), SCHEDULE_DAYS);
 
   const native = occurrences.filter((o) => usesNativeAlarm(o.alarm.kind, permissions.canScheduleExactAlarms));
   const notificationCandidates = occurrences.filter((o) => !native.includes(o));
