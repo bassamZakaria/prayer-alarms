@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "prayer-alarms",
+    "name": "Prayer Alarms",
     "slug": "prayer-alarms",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -8,7 +8,9 @@
     "scheme": "prayeralarms",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.personal.prayeralarms",
+      "appleTeamId": "78VKP3FU63"
     },
     "android": {
       "adaptiveIcon": {
@@ -17,7 +19,8 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.personal.prayeralarms"
     },
     "web": {
       "output": "server",
@@ -28,9 +31,37 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#1F8A5B",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Your location is used to calculate prayer times on this device."
+        }
+      ],
+      "expo-background-task",
+      [
+        "react-native-alarm-scheduler",
+        {
+          "alarmKitUsageDescription": "Prayer Alarms rings the alarms you set for each prayer."
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": [
+            "en",
+            "ar"
+          ]
         }
       ]
     ],

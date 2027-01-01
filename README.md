@@ -1,56 +1,51 @@
-# Welcome to your Expo app 👋
+# Prayer Alarms
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Personal prayer-time app with as many alarms per prayer as you want. Each alarm has an offset from the adhan, a type, the days it runs, and an optional sound. An alarm can also be set for **Every prayer** (Fajr, Dhuhr, Asr, Maghrib, Isha; not Sunrise).
 
-## Get started
+The layout follows the phone's language direction, so it mirrors correctly when the phone is set to Arabic.
 
-1. Install dependencies
+| Type | Android | iPhone |
+|---|---|---|
+| Notification | Normal notification | Normal notification |
+| Mini alarm | Rings up to 30 s as a banner, no full screen | Normal notification (see signing note below) |
+| Full alarm | Full-screen ring on the lock screen, through silent / DND, until stopped | AlarmKit alarm (iOS 26+) |
 
-   ```bash
-   npm install
-   ```
+If alarm permission is missing (or the iPhone is older than iOS 26), mini and full alarms fall back to notifications, and the home screen tells you so.
 
-2. Start the app
+Prayer times are calculated on the phone with [adhan](https://github.com/batoulapps/adhan-js). There's no server and no account. Alarms are scheduled 7 days ahead and topped up every time you open the app, plus by a background task. **Open the app at least once a week** to be safe; the background task runs only when the OS decides to.
 
-   ```bash
-   npx expo start
-   ```
+## Run it
 
-In the output, you'll find options to open the app in a
+Expo Go won't work, because the alarms need native code. You need a development build.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npm install
+npm test
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+### Android (phone connected with USB debugging)
 
-### Other setup steps
+```sh
+npx expo run:android --variant release   # installs a standalone build
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+After installing, allow **Alarms & reminders** and **full-screen notifications** when asked (or from the banner on the home screen).
 
-## Learn more
+### iPhone (Xcode, phone connected)
 
-To learn more about developing your project with Expo, look at the following resources:
+```sh
+npx expo run:ios --device --configuration Release
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+- Full alarms need iOS 26 or later.
+- With a free Apple account the app expires after 7 days; a paid developer account ($99/year) removes that.
+- Set `ios.appleTeamId` in `app.json` to your own team ID.
+- A free (personal) team can't sign push or time-sensitive notifications, so both are off (`enableRemoteNotifications: false` for `expo-notifications`). With a paid account you can add `com.apple.developer.usernotifications.time-sensitive` to `ios.entitlements` so the mini alarm breaks through Focus.
+- iOS holds at most 64 pending notifications. If your alarms need more than that for a week, the app has to open every day. Settings → **Daily refresh** walks you through a Shortcuts automation that opens the app daily and goes back to the Home Screen after 10 seconds (apps can't create automations themselves).
 
-## Join the community
+## Code map
 
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- `src/domain`: prayer-time and occurrence calculation (pure, unit-tested)
+- `src/services/scheduler.ts`: turns occurrences into notifications or native alarms
+- `src/services/app-state.tsx`: stored alarms and settings, and when to reschedule
+- `src/app`: screens (today, alarm editor, settings)

@@ -1,0 +1,355 @@
+import * as DocumentPicker from 'expo-document-picker';
+import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { Button, ButtonTone, Card, Chip, Icon, IconName, KIND_ICON, Label, Tap, Row, Segmented, useColors } from '@/components/ui';
+import { describeOffset, formatTime, prayerTimesFor } from '@/domain/schedule';
+import {
+  ALL_PRAYERS_LABEL,
+  ALL_PRAYERS_PARAM,
+  ALL_WEEKDAYS,
+  AlarmKind,
+  KIND_LABEL,
+  NEW_ALARM_ID,
+  Prayer,
+  PRAYER_LABEL,
+  PRAYERS,
+  PrayerAlarm,
+  Weekday,
+} from '@/domain/types';
+import { useAppData } from '@/services/app-state';
+import { newId } from '@/services/storage';
+
+enum Direction {
+  Before = 'before',
+  At = 'at',
+  After = 'after',
+}
+
+const DIRECTIONS = [Direction.Before, Direction.At, Direction.After];
+
+const DIRECTION_LABEL: Record<Direction, string> = {
+  [Direction.Before]: 'Before',
+  [Direction.At]: 'At adhan',
+  [Direction.After]: 'After',
+};
+
+const PRESET_MINUTES = [5, 10, 15, 20, 30, 45, 60];
+const MAX_OFFSET_MINUTES = 180;
+const DEFAULT_MINUTES = 15;
+
+const WEEKDAY_SHORT: Record<Weekday, string> = { 1: 'M', 2: 'T', 3: 'W', 4: 'T', 5: 'F', 6: 'S', 7: 'S' };
+const WEEKDAY_NAME: Record<Weekday, string> = { 1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 7: 'Sunday' };
+
+const KIND_HINT: Record<AlarmKind, string> = {
+  [AlarmKind.Notification]: 'A normal notification with the default sound.',
+  [AlarmKind.Mini]:
+    Platform.OS === 'android'
+      ? 'Rings for up to 30 seconds as a banner, without taking over the screen.'
+      : 'A notification that stands out. Focus and silent mode can still hold it back.',
+  [AlarmKind.Full]: 'Rings like a clock alarm, on the lock screen and in silent mode, until you stop it.',
+};
+
+const isPrayer = (value: unknown): value is Prayer => PRAYERS.includes(value as Prayer);
+
+const clampMinutes = (value: number) => Math.min(MAX_OFFSET_MINUTES, Math.max(1, Number.isFinite(value) ? Math.round(value) : DEFAULT_MINUTES));
+
+const offsetFor = (direction: Direction, minutes: number) =>
+  direction === Direction.At ? 0 : direction === Direction.Before ? -minutes : minutes;
+
+export default function AlarmEditor() {
+  const params = useLocalSearchParams<'/alarm/[id]'>();
+  const { alarms, settings, upsertAlarm, removeAlarm } = useAppData();
+  const c = useColors();
+  const existing = alarms.find((a) => a.id === params.id);
+  const [missing] = useState(params.id !== NEW_ALARM_ID && !existing);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!missing) return;
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }, [missing]);
+
+  const [initial] = useState<PrayerAlarm>(
+    () => existing ?? {
+      id: newId(),
+      prayer: isPrayer(params.prayer) ? params.prayer : Prayer.Fajr,
+      allPrayers: params.prayer === ALL_PRAYERS_PARAM,
+      offsetMinutes: -DEFAULT_MINUTES,
+      kind: AlarmKind.Notification,
+      enabled: true,
+      weekdays: ALL_WEEKDAYS,
+      label: '',
+    },
+  );
+  const [draft, setDraft] = useState<PrayerAlarm>(initial);
+  const direction = draft.offsetMinutes < 0 ? Direction.Before : draft.offsetMinutes > 0 ? Direction.After : Direction.At;
+  const minutes = Math.abs(draft.offsetMinutes);
+  const [minutesText, setMinutesText] = useState(String(minutes || DEFAULT_MINUTES));
+  const typedMinutes = minutesText === '' ? minutes || DEFAULT_MINUTES : Number(minutesText);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const [leaving, setLeaving] = useState(false);
+  const allowLeave = usePreventRemove(dirty && !leaving, ({ repeat }) =>
+    Alert.alert('Discard changes?', undefined, [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: repeat },
+    ]),
+  );
+
+  const set = (patch: Partial<PrayerAlarm>) => setDraft((d) => ({ ...d, ...patch }));
+
+  const setOffset = (dir: Direction, value: number) => {
+    const clamped = clampMinutes(value);
+    setMinutesText(String(clamped));
+    set({ offsetMinutes: offsetFor(dir, clamped) });
+  };
+
+  const toggleDay = (day: Weekday) =>
+    set({
+      weekdays: draft.weekdays.includes(day) ? draft.weekdays.filter((d) => d !== day) : [...draft.weekdays, day].sort(),
+    });
+
+  const pickSound = async () => {
+    const result = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true });
+    if (result.canceled) return;
+    const [file] = result.assets;
+    set({ soundUri: file.uri, soundName: file.name });
+  };
+
+  const save = async () => {
+    if (saving) return;
+    if (draft.weekdays.length === 0) {
+      Alert.alert('Pick at least one day');
+      return;
+    }
+    setSaving(true);
+    try {
+      await upsertAlarm({ ...draft, offsetMinutes: offsetFor(direction, clampMinutes(typedMinutes)) });
+      setLeaving(true);
+      allowLeave();
+      router.back();
+    } catch (error) {
+      Alert.alert('Could not save', error instanceof Error ? error.message : String(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = () =>
+    Alert.alert('Delete this alarm?', undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await removeAlarm(draft.id);
+            setLeaving(true);
+            allowLeave();
+            router.back();
+          } catch (error) {
+            Alert.alert('Could not delete', error instanceof Error ? error.message : String(error));
+          }
+        },
+      },
+    ]);
+
+  const todayTimes = prayerTimesFor(settings, new Date());
+  const target = draft.allPrayers ? ALL_PRAYERS_LABEL.toLowerCase() : PRAYER_LABEL[draft.prayer];
+  const summary = direction === Direction.At ? `At ${target} adhan` : `${describeOffset(draft.offsetMinutes)} ${target}`;
+  const fireToday = !draft.allPrayers && todayTimes ? formatTime(new Date(todayTimes[draft.prayer].getTime() + draft.offsetMinutes * 60_000)) : null;
+  const showSound = draft.kind !== AlarmKind.Notification && (Platform.OS === 'android' || draft.kind === AlarmKind.Full);
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: c.background }}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable accessibilityRole="button" accessibilityState={{ disabled: saving }} disabled={saving} hitSlop={12} onPress={save}>
+              <Text style={{ color: c.accent, fontSize: 17, fontWeight: '700', opacity: saving ? 0.5 : 1 }}>Save</Text>
+            </Pressable>
+          ),
+        }}
+      />
+      <View style={[styles.summary, { backgroundColor: c.accentSoft }]}>
+        <Icon name={KIND_ICON[draft.kind]} color={c.accent} size={26} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.summaryText, { color: c.text }]}>
+            {summary}
+          </Text>
+          <Text style={{ color: c.muted, fontSize: 14 }}>
+            {KIND_LABEL[draft.kind]}
+            {fireToday ? ` · today at ${fireToday}` : ''}
+          </Text>
+        </View>
+      </View>
+
+      <Card>
+        <Label>Prayer</Label>
+        <Row>
+          <Chip label={ALL_PRAYERS_LABEL} selected={!!draft.allPrayers} onPress={() => set({ allPrayers: true })} />
+          {PRAYERS.map((p) => (
+            <Chip key={p} label={PRAYER_LABEL[p]} selected={!draft.allPrayers && draft.prayer === p} onPress={() => set({ prayer: p, allPrayers: false })} />
+          ))}
+        </Row>
+        {draft.allPrayers && (
+          <Text style={{ color: c.muted, fontSize: 14 }}>
+            Rings for Fajr, Dhuhr, Asr, Maghrib and Isha. Sunrise is not included.
+          </Text>
+        )}
+      </Card>
+
+      <Card>
+        <Label>When</Label>
+        <Segmented options={DIRECTIONS} labels={DIRECTION_LABEL} value={direction} onChange={(dir) => setOffset(dir, typedMinutes)} />
+        {direction !== Direction.At && (
+          <View style={{ gap: 12 }}>
+            <View style={styles.stepper}>
+              <Tap
+                accessibilityRole="button"
+                accessibilityLabel="One minute less"
+                onPress={() => setOffset(direction, minutes - 1)}
+                style={[styles.stepButton, { backgroundColor: c.accentSoft }]}
+              >
+                <Icon name={IconName.Minus} color={c.accent} size={20} />
+              </Tap>
+              <View style={styles.stepValue}>
+                <TextInput
+                  accessibilityLabel="Minutes"
+                  keyboardType="number-pad"
+                  value={minutesText}
+                  onChangeText={(text) => {
+                    const digits = text.replace(/\D/g, '');
+                    setMinutesText(digits);
+                    const value = Number(digits);
+                    if (value >= 1) set({ offsetMinutes: offsetFor(direction, Math.min(MAX_OFFSET_MINUTES, value)) });
+                  }}
+                  onBlur={() => setOffset(direction, typedMinutes)}
+                  style={[styles.stepInput, { color: c.text }]}
+                  maxLength={3}
+                  maxFontSizeMultiplier={1.5}
+                />
+                <Text style={{ color: c.muted, fontSize: 13 }}>minutes</Text>
+              </View>
+              <Tap
+                accessibilityRole="button"
+                accessibilityLabel="One minute more"
+                onPress={() => setOffset(direction, minutes + 1)}
+                style={[styles.stepButton, { backgroundColor: c.accentSoft }]}
+              >
+                <Icon name={IconName.Plus} color={c.accent} size={20} />
+              </Tap>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presets}>
+              {PRESET_MINUTES.map((m) => (
+                <Chip key={m} label={`${m} min`} selected={minutes === m} onPress={() => setOffset(direction, m)} />
+              ))}
+            </ScrollView>
+          </View>
+        )}
+      </Card>
+
+      <Card>
+        <Label>Alarm type</Label>
+        {Object.values(AlarmKind).map((kind) => {
+          const selected = draft.kind === kind;
+          return (
+            <Tap
+              key={kind}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              accessibilityLabel={`${KIND_LABEL[kind]}. ${KIND_HINT[kind]}`}
+              onPress={() => set({ kind })}
+              style={[styles.kindCard, { borderColor: selected ? c.accent : c.border, backgroundColor: selected ? c.accentSoft : c.card }]}
+            >
+              <View style={[styles.kindIcon, { backgroundColor: selected ? c.accent : c.background }]}>
+                <Icon name={KIND_ICON[kind]} color={selected ? c.onAccent : c.muted} size={20} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[styles.kindTitle, { color: c.text }]}>{KIND_LABEL[kind]}</Text>
+                <Text style={{ color: c.muted, fontSize: 13 }}>{KIND_HINT[kind]}</Text>
+              </View>
+              {selected && (
+                <Icon name={IconName.Check} color={c.accent} size={22} />
+              )}
+            </Tap>
+          );
+        })}
+        {showSound && (
+          <View style={[styles.soundRow, { borderTopColor: c.border }]}>
+            <Icon name={IconName.Music} color={c.accent} size={18} />
+            <Text style={{ color: c.text, flex: 1, fontSize: 15 }} numberOfLines={1}>
+              {draft.soundName ?? 'Default alarm sound'}
+            </Text>
+            <Chip label="Choose" selected={false} onPress={pickSound} />
+            {draft.soundUri && <Chip label="Reset" selected={false} onPress={() => set({ soundUri: undefined, soundName: undefined })} />}
+          </View>
+        )}
+      </Card>
+
+      <Card>
+        <Label>Repeat on</Label>
+        <View style={styles.days}>
+          {ALL_WEEKDAYS.map((day) => {
+            const on = draft.weekdays.includes(day);
+            return (
+              <Tap
+                key={day}
+                accessibilityRole="checkbox"
+                accessibilityLabel={WEEKDAY_NAME[day]}
+                accessibilityState={{ checked: on }}
+                onPress={() => toggleDay(day)}
+                style={[styles.day, { backgroundColor: on ? c.accent : c.background, borderColor: on ? c.accent : c.border }]}
+              >
+                <Text maxFontSizeMultiplier={2} style={{ color: on ? c.onAccent : c.muted, fontWeight: '700', fontSize: 15 }}>{WEEKDAY_SHORT[day]}</Text>
+              </Tap>
+            );
+          })}
+        </View>
+      </Card>
+
+      <Card>
+        <Label>Label (optional)</Label>
+        <TextInput
+          accessibilityLabel="Label"
+          value={draft.label}
+          onChangeText={(label) => set({ label })}
+          placeholder="e.g. Wake up for Fajr"
+          placeholderTextColor={c.muted}
+          style={[styles.input, { color: c.text, borderColor: c.muted, backgroundColor: c.background }]}
+        />
+      </Card>
+
+      <View style={{ gap: 10 }}>
+        <Button title={saving ? 'Saving…' : 'Save alarm'} icon={IconName.Check} onPress={save} disabled={saving} />
+        {existing && <Button title="Delete alarm" icon={IconName.Trash} tone={ButtonTone.Danger} onPress={remove} />}
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 16, gap: 14, paddingBottom: 48 },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 20, padding: 18, borderCurve: 'continuous' },
+  summaryText: { fontSize: 22, fontWeight: '800' },
+  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  stepButton: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  stepValue: { alignItems: 'center' },
+  stepInput: { fontSize: 40, fontWeight: '800', textAlign: 'center', minWidth: 90, fontVariant: ['tabular-nums'], padding: 0 },
+  presets: { gap: 8 },
+  kindCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderRadius: 16, padding: 12, borderCurve: 'continuous' },
+  kindIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  kindTitle: { fontSize: 16, fontWeight: '700' },
+  soundRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  days: { flexDirection: 'row', justifyContent: 'space-between' },
+  day: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, minHeight: 48 },
+});
