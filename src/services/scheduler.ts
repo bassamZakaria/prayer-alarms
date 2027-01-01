@@ -5,7 +5,6 @@ import AlarmScheduler from 'react-native-alarm-scheduler';
 
 import { SCHEDULE_DAYS, alarmPrayers, buildOccurrences, describeOffset, formatTime, isInWindow, isTimeSensitive } from '@/domain/schedule';
 import { AlarmKind, KIND_LABEL, Occurrence, PRAYER_LABEL, PrayerAlarm } from '@/domain/types';
-import { adhanUri } from './adhan';
 import { loadAlarms, loadSettings } from './storage';
 
 const IOS_NOTIFICATION_CAP = 60;
@@ -52,16 +51,15 @@ const scheduleNotification = (occurrence: Occurrence) =>
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: occurrence.fireAt, channelId: CHANNEL_ID },
   });
 
-const scheduleNativeAlarm = async (occurrence: Occurrence) => {
+const scheduleNativeAlarm = (occurrence: Occurrence) => {
   const { alarm, prayer, fireAt } = occurrence;
   const isMini = alarm.kind === AlarmKind.Mini;
-  const soundUri = alarm.adhan ? await adhanUri(alarm.adhan).catch(() => alarm.soundUri) : alarm.soundUri;
   return AlarmScheduler.scheduleAlarmAsync({
     hour: fireAt.getHours(),
     minute: fireAt.getMinutes(),
     timestamp: fireAt.getTime(),
     title: titleFor(occurrence),
-    soundUri,
+    soundUri: alarm.soundUri,
     ios: { metadata: { alarmId: alarm.id }, alertTitle: titleFor(occurrence) },
     android: {
       alertBody: `${PRAYER_LABEL[prayer]} prayer`,

@@ -64,9 +64,7 @@
           ]
         }
       ],
-      "expo-app-intents",
-      "expo-audio",
-      "expo-asset"
+      "expo-app-intents"
     ],
     "experiments": {
       "typedRoutes": true,

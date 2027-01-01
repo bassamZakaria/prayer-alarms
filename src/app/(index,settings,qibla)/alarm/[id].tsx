@@ -1,11 +1,9 @@
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button, ButtonTone, Card, Chip, Icon, IconName, KIND_ICON, Label, Tap, Row, Segmented, useColors } from '@/components/ui';
-import { Adhan, ADHAN_LABEL, ADHANS } from '@/domain/adhan';
 import { alarmPrayers, describeOffset, formatTime, isTimeSensitive, prayerTimesFor } from '@/domain/schedule';
 import {
   ALL_PRAYERS_LABEL,
@@ -21,7 +19,6 @@ import {
   PrayerAlarm,
   Weekday,
 } from '@/domain/types';
-import { ADHAN_SOURCE } from '@/services/adhan';
 import { useAppData } from '@/services/app-state';
 import { TEST_DELAY_SECONDS, testAlarm } from '@/services/scheduler';
 import { newId } from '@/services/storage';
@@ -129,25 +126,7 @@ export default function AlarmEditor() {
     const result = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true });
     if (result.canceled) return;
     const [file] = result.assets;
-    set({ soundUri: file.uri, soundName: file.name, adhan: undefined });
-  };
-
-  const player = useAudioPlayer(null);
-  const { playing } = useAudioPlayerStatus(player);
-  const [previewing, setPreviewing] = useState<Adhan | null>(null);
-  const preview = (adhan: Adhan) => {
-    if (playing && previewing === adhan) {
-      player.pause();
-      return;
-    }
-    setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
-    player.replace(ADHAN_SOURCE[adhan]);
-    player.play();
-    setPreviewing(adhan);
-  };
-  const chooseAdhan = (adhan: Adhan) => {
-    set({ adhan, soundUri: undefined, soundName: undefined });
-    preview(adhan);
+    set({ soundUri: file.uri, soundName: file.name });
   };
 
   const save = async () => {
@@ -331,17 +310,10 @@ export default function AlarmEditor() {
           <View style={[styles.soundRow, { borderTopColor: c.border }]}>
             <Icon name={IconName.Music} color={c.accent} size={18} />
             <Text style={{ color: c.text, flex: 1, fontSize: 15 }} numberOfLines={1}>
-              {draft.adhan ? `Adhan · ${ADHAN_LABEL[draft.adhan]}` : (draft.soundName ?? 'Default alarm sound')}
+              {draft.soundName ?? 'Default alarm sound'}
             </Text>
             <Chip label="Choose" selected={false} onPress={pickSound} />
-            {(draft.soundUri || draft.adhan) && <Chip label="Reset" selected={false} onPress={() => set({ soundUri: undefined, soundName: undefined, adhan: undefined })} />}
-          </View>
-        )}
-        {showSound && (
-          <View style={styles.adhanList}>
-            {ADHANS.map((adhan) => (
-              <Chip key={adhan} label={`${playing && previewing === adhan ? '■' : '▶︎'} ${ADHAN_LABEL[adhan]}`} selected={draft.adhan === adhan} accessibilityLabel={`${ADHAN_LABEL[adhan]} adhan${playing && previewing === adhan ? ', playing preview' : ''}`} onPress={() => chooseAdhan(adhan)} />
-            ))}
+            {draft.soundUri && <Chip label="Reset" selected={false} onPress={() => set({ soundUri: undefined, soundName: undefined })} />}
           </View>
         )}
       </Card>
@@ -421,7 +393,6 @@ const styles = StyleSheet.create({
   kindIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   kindTitle: { fontSize: 16, fontWeight: '700' },
   soundRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
-  adhanList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   days: { flexDirection: 'row', justifyContent: 'space-between' },
   day: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },

@@ -1,5 +1,3 @@
-import { Adhan } from './adhan';
-
 export enum Prayer {
   Fajr = 'fajr',
   Sunrise = 'sunrise',
@@ -93,7 +91,6 @@ export type PrayerAlarm = {
   timeSensitive?: boolean;
   soundUri?: string;
   soundName?: string;
-  adhan?: Adhan;
 };
 
 export type Settings = {
