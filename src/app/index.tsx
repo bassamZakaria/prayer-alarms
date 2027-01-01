@@ -208,22 +208,6 @@ export default function TodayScreen() {
         />
       )}
 
-      <Card>
-        <View style={styles.sectionHeader}>
-          <Icon name={IconName.Repeat} color={c.accent} size={18} />
-          <View style={{ flex: 1 }}>
-            <Body style={styles.sectionTitle}>{ALL_PRAYERS_LABEL}</Body>
-            <Text style={{ color: c.muted, fontSize: 13 }}>Rings for Fajr, Dhuhr, Asr, Maghrib and Isha</Text>
-          </View>
-        </View>
-        <View style={styles.pills}>
-          {everyPrayer.map((alarm) => (
-            <AlarmPill key={alarm.id} alarm={alarm} fireTime={null} onToggle={toggle} />
-          ))}
-          <AddPill label={`Add alarm for ${ALL_PRAYERS_LABEL.toLowerCase()}`} onPress={() => openEditor(NEW_ALARM_ID, ALL_PRAYERS_PARAM)} />
-        </View>
-      </Card>
-
       <Label style={styles.timelineLabel}>Today</Label>
 
       <Card style={styles.timelineCard}>
@@ -275,6 +259,22 @@ export default function TodayScreen() {
             </View>
           );
         })}
+      </Card>
+
+      <Card>
+        <View style={styles.sectionHeader}>
+          <Icon name={IconName.Repeat} color={c.accent} size={18} />
+          <View style={{ flex: 1 }}>
+            <Body style={styles.sectionTitle}>{ALL_PRAYERS_LABEL}</Body>
+            <Text style={{ color: c.muted, fontSize: 13 }}>Rings for Fajr, Dhuhr, Asr, Maghrib and Isha</Text>
+          </View>
+        </View>
+        <View style={styles.pills}>
+          {everyPrayer.map((alarm) => (
+            <AlarmPill key={alarm.id} alarm={alarm} fireTime={null} onToggle={toggle} />
+          ))}
+          <AddPill label={`Add alarm for ${ALL_PRAYERS_LABEL.toLowerCase()}`} onPress={() => openEditor(NEW_ALARM_ID, ALL_PRAYERS_PARAM)} />
+        </View>
       </Card>
 
       <Text style={[styles.hint, { color: c.muted }]}>
