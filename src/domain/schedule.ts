@@ -24,7 +24,7 @@ export const isoWeekday = (date: Date): Weekday => (date.getDay() || 7) as Weekd
 
 export const isTimeSensitive = (alarm: PrayerAlarm): boolean => alarm.timeSensitive ?? alarm.offsetMinutes === 0;
 
-export const alarmPrayers = (alarm: PrayerAlarm): Prayer[] => (alarm.allPrayers ? DAILY_PRAYERS : [alarm.prayer]);
+export const alarmPrayers = (alarm: PrayerAlarm): Prayer[] => (alarm.allPrayers ? DAILY_PRAYERS : alarm.prayers?.length ? alarm.prayers : [alarm.prayer]);
 
 export const nextPrayer = (settings: Settings, now: Date): { prayer: Prayer; time: Date; previous: Date } | null => {
   const today = prayerTimesFor(settings, new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12));

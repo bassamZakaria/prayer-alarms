@@ -4,7 +4,7 @@ import { AccessibilityInfo, Alert, I18nManager, Pressable, ScrollView, StyleShee
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { Banner, Body, ButtonTone, Card, Icon, IconName, KIND_ICON, Tap, useColors } from '@/components/ui';
-import { SCHEDULE_DAYS, buildOccurrences, isoWeekday, describeOffset, formatCountdown, formatTime, nextPrayer, prayerTimesFor } from '@/domain/schedule';
+import { SCHEDULE_DAYS, alarmPrayers, buildOccurrences, isoWeekday, describeOffset, formatCountdown, formatTime, nextPrayer, prayerTimesFor } from '@/domain/schedule';
 import {
   ALL_PRAYERS_LABEL,
   ALL_PRAYERS_PARAM,
@@ -242,7 +242,7 @@ export default function TodayScreen() {
           const isSunrise = prayer === Prayer.Sunrise;
           const passed = isToday && !!time && time <= now;
           const isNext = isToday && next?.prayer === prayer && next.time.getTime() === time?.getTime();
-          const prayerAlarms = sortByOffset(alarms.filter((a) => !a.allPrayers && a.prayer === prayer));
+          const prayerAlarms = sortByOffset(alarms.filter((a) => !a.allPrayers && alarmPrayers(a).includes(prayer)));
           const dim = passed && !isNext && { color: c.muted };
           return (
             <View key={prayer} style={[styles.prayerRow, isNext && { backgroundColor: c.accentSoft, borderColor: c.accent }]}>

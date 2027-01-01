@@ -146,3 +146,14 @@ describe('findDuplicates', () => {
     expect(findDuplicates(occurrences).size).toBe(0);
   });
 });
+
+describe('alarms for several prayers', () => {
+  it('rings at each selected prayer with the same offset', () => {
+    const now = new Date(2027, 0, 1, 0, 0);
+    const result = buildOccurrences(cairo, [alarm({ prayer: Prayer.Fajr, prayers: [Prayer.Fajr, Prayer.Isha], offsetMinutes: -10 })], now, 1).filter(
+      (o) => o.fireAt.getDate() === 1,
+    );
+    expect(result.map((o) => o.prayer)).toEqual([Prayer.Fajr, Prayer.Isha]);
+    expect(result.every((o) => o.fireAt.getTime() === o.prayerTime.getTime() - 10 * 60_000)).toBe(true);
+  });
+});

@@ -3,8 +3,8 @@ import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 import AlarmScheduler from 'react-native-alarm-scheduler';
 
-import { SCHEDULE_DAYS, buildOccurrences, describeOffset, formatTime, isInWindow, isTimeSensitive } from '@/domain/schedule';
-import { AlarmKind, Occurrence, PRAYER_LABEL } from '@/domain/types';
+import { SCHEDULE_DAYS, alarmPrayers, buildOccurrences, describeOffset, formatTime, isInWindow, isTimeSensitive } from '@/domain/schedule';
+import { AlarmKind, KIND_LABEL, Occurrence, PRAYER_LABEL, PrayerAlarm } from '@/domain/types';
 import { loadAlarms, loadSettings } from './storage';
 
 const IOS_NOTIFICATION_CAP = 60;
@@ -72,6 +72,17 @@ const scheduleNativeAlarm = (occurrence: Occurrence) => {
 const usesNativeAlarm = (kind: AlarmKind, nativeAlarmsAllowed: boolean) => {
   if (!nativeAlarmsAllowed || kind === AlarmKind.Notification) return false;
   return kind === AlarmKind.Full || Platform.OS === 'android';
+};
+
+export const TEST_DELAY_SECONDS = 10;
+
+export const testAlarm = async (alarm: PrayerAlarm) => {
+  const permissions = await AlarmScheduler.getPermissionsAsync();
+  const fireAt = new Date(Date.now() + TEST_DELAY_SECONDS * 1000);
+  const occurrence: Occurrence = { alarm: { ...alarm, label: `Test · ${alarm.label || KIND_LABEL[alarm.kind]}` }, prayer: alarmPrayers(alarm)[0], prayerTime: new Date(fireAt.getTime() - alarm.offsetMinutes * 60_000), fireAt };
+  const native = usesNativeAlarm(alarm.kind, permissions.canScheduleExactAlarms);
+  await (native ? scheduleNativeAlarm(occurrence) : scheduleNotification(occurrence));
+  return native;
 };
 
 const rescheduleNow = async () => {

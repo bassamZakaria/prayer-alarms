@@ -87,6 +87,7 @@ export type PrayerAlarm = {
   weekdays: Weekday[];
   label: string;
   allPrayers?: boolean;
+  prayers?: Prayer[];
   timeSensitive?: boolean;
   soundUri?: string;
   soundName?: string;

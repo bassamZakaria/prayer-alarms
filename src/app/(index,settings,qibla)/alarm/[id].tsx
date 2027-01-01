@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button, ButtonTone, Card, Chip, Icon, IconName, KIND_ICON, Label, Tap, Row, Segmented, useColors } from '@/components/ui';
-import { describeOffset, formatTime, isTimeSensitive, prayerTimesFor } from '@/domain/schedule';
+import { alarmPrayers, describeOffset, formatTime, isTimeSensitive, prayerTimesFor } from '@/domain/schedule';
 import {
   ALL_PRAYERS_LABEL,
   ALL_PRAYERS_PARAM,
   ALL_WEEKDAYS,
   AlarmKind,
+  DAILY_PRAYERS,
   KIND_LABEL,
   NEW_ALARM_ID,
   Prayer,
@@ -19,6 +20,7 @@ import {
   Weekday,
 } from '@/domain/types';
 import { useAppData } from '@/services/app-state';
+import { TEST_DELAY_SECONDS, testAlarm } from '@/services/scheduler';
 import { newId } from '@/services/storage';
 
 enum Direction {
@@ -65,6 +67,7 @@ export default function AlarmEditor() {
   const existing = alarms.find((a) => a.id === params.id);
   const [missing] = useState(params.id !== NEW_ALARM_ID && !existing);
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
 
   useEffect(() => {
     if (!missing) return;
@@ -104,6 +107,14 @@ export default function AlarmEditor() {
     const clamped = clampMinutes(value);
     setMinutesText(String(clamped));
     set({ offsetMinutes: offsetFor(dir, clamped) });
+  };
+
+  const selectedPrayers = draft.allPrayers ? [] : alarmPrayers(draft);
+  const togglePrayer = (prayer: Prayer) => {
+    const next = PRAYERS.filter((p) => (p === prayer ? !selectedPrayers.includes(p) : selectedPrayers.includes(p)));
+    if (next.length === 0) return;
+    if (next.length === DAILY_PRAYERS.length && DAILY_PRAYERS.every((p) => next.includes(p))) set({ allPrayers: true, prayers: undefined });
+    else set({ allPrayers: false, prayer: next[0], prayers: next.length > 1 ? next : undefined });
   };
 
   const toggleDay = (day: Weekday) =>
@@ -156,10 +167,24 @@ export default function AlarmEditor() {
       },
     ]);
 
+  const runTest = () => {
+    if (testing) return;
+    setTesting(true);
+    testAlarm(draft)
+      .then((native) =>
+        Alert.alert(
+          'Test scheduled',
+          `It rings in ${TEST_DELAY_SECONDS} seconds as ${native ? KIND_LABEL[draft.kind].toLowerCase() : 'a notification'}. Lock the phone or leave the app to see it like a real alarm.`,
+        ),
+      )
+      .catch((error) => Alert.alert('Could not test', error instanceof Error ? error.message : String(error)))
+      .finally(() => setTesting(false));
+  };
+
   const todayTimes = prayerTimesFor(settings, new Date());
-  const target = draft.allPrayers ? ALL_PRAYERS_LABEL.toLowerCase() : PRAYER_LABEL[draft.prayer];
+  const target = draft.allPrayers ? ALL_PRAYERS_LABEL.toLowerCase() : selectedPrayers.map((p) => PRAYER_LABEL[p]).join(', ');
   const summary = direction === Direction.At ? `At ${target} adhan` : `${describeOffset(draft.offsetMinutes)} ${target}`;
-  const fireToday = !draft.allPrayers && todayTimes ? formatTime(new Date(todayTimes[draft.prayer].getTime() + draft.offsetMinutes * 60_000)) : null;
+  const fireToday = selectedPrayers.length === 1 && todayTimes ? formatTime(new Date(todayTimes[draft.prayer].getTime() + draft.offsetMinutes * 60_000)) : null;
   const showSound = draft.kind !== AlarmKind.Notification && (Platform.OS === 'android' || draft.kind === AlarmKind.Full);
 
   return (
@@ -195,16 +220,14 @@ export default function AlarmEditor() {
       <Card>
         <Label>Prayer</Label>
         <Row>
-          <Chip label={ALL_PRAYERS_LABEL} selected={!!draft.allPrayers} onPress={() => set({ allPrayers: true })} />
+          <Chip label={ALL_PRAYERS_LABEL} selected={!!draft.allPrayers} onPress={() => set({ allPrayers: true, prayers: undefined })} />
           {PRAYERS.map((p) => (
-            <Chip key={p} label={PRAYER_LABEL[p]} selected={!draft.allPrayers && draft.prayer === p} onPress={() => set({ prayer: p, allPrayers: false })} />
+            <Chip key={p} label={PRAYER_LABEL[p]} selected={selectedPrayers.includes(p)} onPress={() => (!draft.allPrayers ? togglePrayer(p) : p === Prayer.Sunrise ? set({ allPrayers: false, prayer: PRAYERS[0], prayers: PRAYERS }) : set({ allPrayers: false, prayer: p, prayers: undefined }))} />
           ))}
         </Row>
-        {draft.allPrayers && (
-          <Text style={{ color: c.muted, fontSize: 14 }}>
-            Rings for Fajr, Dhuhr, Asr, Maghrib and Isha. Sunrise is not included.
-          </Text>
-        )}
+        <Text style={{ color: c.muted, fontSize: 14 }}>
+          {draft.allPrayers ? 'Rings for Fajr, Dhuhr, Asr, Maghrib and Isha. Sunrise is not included.' : 'Tap more than one prayer to use this alarm for each of them.'}
+        </Text>
       </Card>
 
       <Card>
@@ -350,6 +373,7 @@ export default function AlarmEditor() {
 
       <View style={{ gap: 10 }}>
         <Button title={saving ? 'Saving…' : 'Save alarm'} icon={IconName.Check} onPress={save} disabled={saving} />
+        <Button title={`Test in ${TEST_DELAY_SECONDS} seconds`} icon={IconName.BellRing} tone={ButtonTone.Plain} disabled={testing} onPress={runTest} />
         {existing && <Button title="Delete alarm" icon={IconName.Trash} tone={ButtonTone.Danger} onPress={remove} />}
       </View>
     </ScrollView>
