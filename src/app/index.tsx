@@ -60,30 +60,26 @@ const Hero = ({ settings, now, nextAlarm }: { settings: Settings; now: Date; nex
       accessibilityLabel={`Next prayer ${PRAYER_LABEL[next.prayer]} at ${formatTime(next.time)}, in ${countdown}${nextAlarm ? `. Next alarm ${formatTime(nextAlarm.time)}, ${nextAlarm.title}` : ''}`}
     >
       <View style={styles.heroMoon} pointerEvents="none">
-        <Icon name={IconName.Moon} color="rgba(255,255,255,0.12)" size={120} />
+        <Icon name={IconName.Moon} color="rgba(255,255,255,0.12)" size={72} />
       </View>
-      <View style={styles.heroTop}>
-        <View style={styles.liveDot} />
-        <Text style={styles.heroLabel}>NEXT PRAYER</Text>
-      </View>
-      <View style={styles.heroNameRow}>
-        <Text maxFontSizeMultiplier={1.5} style={styles.heroName}>
-          {PRAYER_LABEL[next.prayer]}
-        </Text>
-        <Text style={styles.heroArabic}>{PRAYER_ARABIC[next.prayer]}</Text>
-      </View>
-      <View style={styles.heroTimeRow}>
-        <Text style={styles.heroTime}>{formatTime(next.time)}</Text>
-        <Text style={styles.heroCountdown}>
-          in {countdown}
-        </Text>
+      <View style={styles.heroRow}>
+        <View style={styles.heroNameRow}>
+          <Text maxFontSizeMultiplier={1.4} style={styles.heroName}>
+            {PRAYER_LABEL[next.prayer]}
+          </Text>
+          <Text maxFontSizeMultiplier={1.4} style={styles.heroArabic}>{PRAYER_ARABIC[next.prayer]}</Text>
+        </View>
+        <View style={styles.heroTimes}>
+          <Text maxFontSizeMultiplier={1.4} style={styles.heroTime}>{formatTime(next.time)}</Text>
+          <Text maxFontSizeMultiplier={1.4} style={styles.heroCountdown}>in {countdown}</Text>
+        </View>
       </View>
       <View style={styles.track}>
         <View style={[styles.trackFill, { width: `${elapsed * 100}%` }]} />
       </View>
       {nextAlarm && (
         <View style={styles.heroAlarm}>
-          <Icon name={KIND_ICON[nextAlarm.kind]} color="#F3D38A" size={16} />
+          <Icon name={KIND_ICON[nextAlarm.kind]} color="#F3D38A" size={14} />
           <Text style={styles.heroAlarmText} numberOfLines={1}>
             Next alarm {formatTime(nextAlarm.time)} · {nextAlarm.title}
           </Text>
@@ -265,29 +261,27 @@ const styles = StyleSheet.create({
   container: { padding: 16, gap: 14, paddingBottom: 56 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 24 },
   hero: {
-    borderRadius: 28,
+    borderRadius: 20,
     borderCurve: 'continuous',
-    padding: 22,
-    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 8,
     overflow: 'hidden',
     backgroundColor: '#0F6B4A',
     experimental_backgroundImage: 'linear-gradient(140deg, #0F6B4A 0%, #093D2B 100%)',
-    boxShadow: '0 10px 30px rgba(11, 74, 52, 0.35)',
   },
-  heroMoon: { position: 'absolute', end: -18, top: -14 },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#F3D38A' },
-  heroLabel: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
-  heroNameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, marginTop: 4 },
-  heroName: { color: '#FFFFFF', fontSize: 40, fontWeight: '800', letterSpacing: -0.5 },
-  heroArabic: { color: 'rgba(255,255,255,0.85)', fontSize: 24, fontWeight: '600' },
-  heroTimeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 },
-  heroTime: { color: '#FFFFFF', fontSize: 22, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  heroCountdown: { color: '#F3D38A', fontSize: 17, fontWeight: '700' },
-  track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden', marginTop: 12 },
-  trackFill: { height: 6, borderRadius: 3, backgroundColor: '#F3D38A' },
-  heroAlarm: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, backgroundColor: 'rgba(0,0,0,0.18)', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 },
-  heroAlarmText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600', flex: 1 },
+  heroMoon: { position: 'absolute', end: -10, top: -10 },
+  heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  heroNameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8, flexShrink: 1 },
+  heroName: { color: '#FFFFFF', fontSize: 26, fontWeight: '800' },
+  heroArabic: { color: 'rgba(255,255,255,0.85)', fontSize: 18, fontWeight: '600' },
+  heroTimes: { alignItems: 'flex-end' },
+  heroTime: { color: '#FFFFFF', fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  heroCountdown: { color: '#F3D38A', fontSize: 14, fontWeight: '700' },
+  track: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
+  trackFill: { height: 4, borderRadius: 2, backgroundColor: '#F3D38A' },
+  heroAlarm: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  heroAlarmText: { color: 'rgba(255,255,255,0.9)', fontSize: 13, fontWeight: '600', flex: 1 },
   sectionHeader: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   sectionTitle: { fontSize: 18, fontWeight: '700' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
